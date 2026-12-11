@@ -64,6 +64,7 @@ input[type=range]{width:100%;accent-color:var(--hot);height:28px}
   <label class="fld"><span>Microphone</span><select class="f" id="dev"><option>Turn the mics on first</option></select></label>
   <p class="note" id="lat" style="margin:0">Mic delay: turn the mics on to measure</p>
   <label class="fld"><span>Mic sound</span><select class="f" id="micmode"><option value="play">Played through the speakers</option><option value="judge">Judge only: the slug listens and scores, nothing is played (no delay)</option></select></label>
+  <label class="fld"><span>Mic output</span><select class="f" id="micout"><option value="">Same as the music (Windows output)</option></select><small class="note">Send the voices somewhere else, like the laptop’s own speakers, while the music plays from the TV or speaker.</small></label>
   <label class="fld"><span>Speaker bleed</span><select class="f" id="guard"><option value="1">Cut the speaker sound from the mics (best for clip-on mics)</option><option value="0">Off: raw mic sound</option></select></label>
   <label class="fld"><span>Mic volume</span><span class="sl"><input type="range" id="vol" min="0" max="200" value="90"><output id="volo">90%</output></span></label>
   <label class="fld"><span>Echo</span><span class="sl"><input type="range" id="echo" min="0" max="100" value="0"><output id="echoo">0%</output></span></label>
@@ -694,13 +695,23 @@ $('#micmode').value = store.get('micmode', 'play');
 $('#micmode').onchange = () => { store.set('micmode', $('#micmode').value); apply(); toast(judgeOnly() ? 'Judge only: sing out loud, the slug is listening' : 'Mics are played through the speakers again', 5000); };
 $('#guard').value = store.get('guard', '1');
 $('#guard').onchange = () => { store.set('guard', $('#guard').value); if (stream) openMic($('#dev').value).catch(() => {}); };
+async function micSink(){ // send the mic chain to its own output device; the music stays on the Windows output
+  if (!ctx || !ctx.setSinkId) { if (store.get('micout', '')) toast('This browser can’t pick a separate output for the mics. Use Chrome.', 7000); return; }
+  try { await ctx.setSinkId(store.get('micout', '')); } catch (e) { toast('Couldn’t switch the mic output, so the mics stay with the music', 7000); }
+}
+async function listOutputs(){
+  const outs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput' && d.deviceId !== 'default' && d.deviceId !== 'communications');
+  const want = store.get('micout', '');
+  $('#micout').innerHTML = '<option value="">Same as the music (Windows output)</option>' + outs.map(d => `<option value="${esc(d.deviceId)}" ${d.deviceId === want ? 'selected' : ''}>${esc(d.label || 'Output')}</option>`).join('');
+}
+$('#micout').onchange = async () => { store.set('micout', $('#micout').value); await micSink(); if ($('#micout').value) toast('Mics now play from ' + $('#micout').selectedOptions[0].textContent, 6000); };
 async function openMic(deviceId){
   if (stream) stream.getTracks().forEach(t => t.stop());
   stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: deviceId ? { exact: deviceId } : undefined, echoCancellation: guardOn(), noiseSuppression: guardOn(), autoGainControl: false } }); // the guard stops the mics re-amplifying the speaker
-  if (!ctx) ctx = new AudioContext({ latencyHint: 'interactive' }); await ctx.resume();
+  if (!ctx) { ctx = new AudioContext({ latencyHint: 'interactive' }); await micSink(); } await ctx.resume();
   if (src) src.disconnect(); src = ctx.createMediaStreamSource(stream);
   if (!nodes) build(); else src.connect(nodes.input);
-  meterLoop();
+  meterLoop(); listOutputs().catch(() => {});
   setTimeout(() => { const ms = Math.round(((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000) + 25; // + roughly what the receiver and Windows add
     $('#lat').textContent = `Mic delay: about ${ms} ms${ms > 120 ? '. That much usually means a Bluetooth speaker: a cable cuts it to a few tens of ms' : ''}`; }, 1500);
   const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'), id = stream.getAudioTracks()[0].getSettings().deviceId;
