@@ -62,6 +62,7 @@ input[type=range]{width:100%;accent-color:var(--hot);height:28px}
   <h2 class="bl">Settings</h2>
   <label class="fld"><span>YouTube key</span><input class="f" id="key" type="password" placeholder="Paste the API key once" autocomplete="off"><small class="note">Saved in this browser only. Without it, paste YouTube links instead of searching.</small></label>
   <label class="fld"><span>Microphone</span><select class="f" id="dev"><option>Turn the mics on first</option></select></label>
+  <p class="note" id="lat" style="margin:0">Mic delay: turn the mics on to measure</p>
   <label class="fld"><span>Speaker bleed</span><select class="f" id="guard"><option value="1">Cut the speaker sound from the mics (best for clip-on mics)</option><option value="0">Off: raw mic sound</option></select></label>
   <label class="fld"><span>Mic volume</span><span class="sl"><input type="range" id="vol" min="0" max="200" value="90"><output id="volo">90%</output></span></label>
   <label class="fld"><span>Echo</span><span class="sl"><input type="range" id="echo" min="0" max="100" value="0"><output id="echoo">0%</output></span></label>
@@ -696,6 +697,8 @@ async function openMic(deviceId){
   if (src) src.disconnect(); src = ctx.createMediaStreamSource(stream);
   if (!nodes) build(); else src.connect(nodes.input);
   meterLoop();
+  setTimeout(() => { const ms = Math.round(((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000) + 25; // + roughly what the receiver and Windows add
+    $('#lat').textContent = `Mic delay: about ${ms} ms${ms > 120 ? '. That much usually means a Bluetooth speaker: a cable cuts it to a few tens of ms' : ''}`; }, 1500);
   const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'), id = stream.getAudioTracks()[0].getSettings().deviceId;
   $('#dev').innerHTML = devs.map(d => `<option value="${esc(d.deviceId)}" ${d.deviceId === id ? 'selected' : ''}>${esc(d.label || 'Microphone')}</option>`).join('');
   $('#micpill').className = 'pill live'; $('#miclbl').textContent = 'Mics live'; $('#micbtn').disabled = true; $('#mute').disabled = false;
