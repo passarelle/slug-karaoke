@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slug’s stag karaoke</title>
+<style>
+/* VOICE: a stag-do karaoke machine, loud, simple, drivable half-cut.
+   IDEA: one screen like a pub karaoke box: big video, the singer's name over it, the queue beside it.
+   PICTURE: the YouTube player itself, large, with the singer's name in red blackletter.
+   COLOUR and TYPE: black stage #151313, invite red, bone text; Pirata One + Inter Tight caps.
+   LAYOUT: player left, search and queue right; stacks under 960px. */
+@font-face{font-family:'Pirata One';src:url(fonts/pirata-one.woff2) format('woff2')}
+@font-face{font-family:'Inter Tight';src:url(fonts/inter-tight.woff2) format('woff2');font-weight:100 900}
+:root{color-scheme:dark;--ink:#151313;--card:#1f1b1b;--red:#C1121F;--hot:#D42330;--bone:#EEE6D4;--dim:rgba(238,230,212,.62);--line:rgba(238,230,212,.16)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--ink);color:var(--bone);font:600 16px/1.3 'Inter Tight',Arial,sans-serif}
+.bl{font-family:'Pirata One',Georgia,serif;font-weight:400;text-transform:uppercase;color:var(--hot);line-height:.9;margin:0}
+.cap{text-transform:uppercase;font-weight:800;letter-spacing:-.04em;line-height:1;margin:0}
+button,input,select{font:inherit}
+.btn{min-height:44px;padding:8px 20px;border-radius:999px;border:2px solid var(--bone);background:transparent;color:var(--bone);text-transform:uppercase;font-weight:800;letter-spacing:-.03em;font-size:15px;cursor:pointer;white-space:nowrap}
+.btn.solid{background:var(--hot);border-color:var(--hot)}
+.btn.sm{min-height:36px;padding:4px 12px;font-size:13px}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+input.f,select.f{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--bone);padding:8px 14px;font-size:16px;width:100%}
+.note{font-size:14px;color:var(--dim);margin:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px max(3vw,14px)}
+.top h1{font-size:clamp(40px,5vw,64px)}
+.top .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:6px 16px;border-radius:999px;background:var(--card);font-size:14px}
+.pill i{width:12px;height:12px;border-radius:50%;background:#555}
+.pill.live i{background:#3ddc84;box-shadow:0 0 10px #3ddc84}.pill.muted i{background:var(--hot)}
+.bar{width:90px;height:8px;border-radius:4px;background:rgba(238,230,212,.12);overflow:hidden}.bar b{display:block;height:100%;width:0;background:var(--hot);transition:width .06s linear}
+</style>
+<header class="top">
+  <h1 class="bl">Karaoke</h1>
+  <div class="row">
+    <span class="pill" id="micpill"><i></i><span class="cap" id="miclbl">Mics off</span><span class="bar"><b id="lvl"></b></span></span>
+    <button class="btn solid" id="micbtn">Mics on</button>
+    <button class="btn" id="mute" disabled>Mute</button>
+    <button class="btn" id="setbtn" aria-expanded="false" aria-controls="settings">Settings</button>
+  </div>
+</header>
+
+<style>
+.settings{margin:0 max(3vw,14px) 14px;padding:18px;border-radius:14px;background:var(--card);display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.settings[hidden]{display:none}
+.settings h2{font-size:28px;grid-column:1/-1}
+.fld{display:flex;flex-direction:column;gap:8px}
+.fld>span{font-size:13px;text-transform:uppercase;font-weight:800;letter-spacing:-.02em;color:var(--dim)}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 3em;gap:10px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--hot);height:28px}
+</style>
+<section class="settings" id="settings" hidden aria-label="Settings">
+  <h2 class="bl">Settings</h2>
+  <label class="fld"><span>YouTube key</span><input class="f" id="key" type="password" placeholder="Paste the API key once" autocomplete="off"><small class="note">Saved in this browser only. Without it, paste YouTube links instead of searching.</small></label>
+  <label class="fld"><span>Microphone</span><select class="f" id="dev"><option>Turn the mics on first</option></select></label>
+  <label class="fld"><span>Mic volume</span><span class="sl"><input type="range" id="vol" min="0" max="200" value="90"><output id="volo">90%</output></span></label>
+  <label class="fld"><span>Echo</span><span class="sl"><input type="range" id="echo" min="0" max="100" value="30"><output id="echoo">30%</output></span></label>
+  <label class="fld"><span>Big room</span><span class="sl"><input type="range" id="verb" min="0" max="100" value="35"><output id="verbo">35%</output></span></label>
+  <label class="fld"><span>Slug host</span><select class="f" id="hoston"><option value="1">On, announces every singer</option><option value="0">Off</option></select></label>
+  <label class="fld"><span>Host voice</span><select class="f" id="hvoice"><option value="">Default</option></select></label>
+  <label class="fld"><span>ElevenLabs key</span><input class="f" id="elkey" type="password" placeholder="Paste the API key once" autocomplete="off"><small class="note">Optional. Gives the host a proper voice. Saved in this browser only; without it he uses the laptop’s voice.</small></label>
+  <label class="fld"><span>ElevenLabs voice ID</span><input class="f" id="elvoice" placeholder="JBFqnCBsd6RMkjVDRZzb" autocomplete="off" spellcheck="false"><span class="row" style="display:flex;gap:8px;align-items:center"><button class="btn sm" id="eltest" type="button">Test the voice</button><small class="note" id="elnote"></small></span></label>
+  <label class="fld"><span>Music volume</span><span class="sl"><input type="range" id="mvol" min="0" max="100" value="80"><output id="mvolo">80%</output></span></label>
+</section>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);gap:20px;padding:0 max(3vw,14px) 28px;align-items:start}
+@media(max-width:960px){.main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000}
+.stage #yt,.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px;background:var(--ink)}
+.idle .bl{font-size:clamp(56px,9vw,140px)}
+.idle[hidden]{display:none}
+.who{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:18px 22px;background:linear-gradient(transparent,rgba(0,0,0,.75));pointer-events:none;transition:opacity .4s}
+.who .bl{font-size:clamp(36px,5vw,80px);color:var(--bone)}
+.who .cap{font-size:clamp(13px,1.3vw,17px);color:var(--dim)}
+.who.fade{opacity:0}
+.stage:fullscreen{border-radius:0}
+.spot{position:absolute;inset:-20%;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 55%,rgba(255,236,200,.26),transparent 28%)}
+.spot.go{animation:sweep 1.9s ease-out}
+@keyframes sweep{0%{opacity:0;transform:translateX(-35%)}25%{opacity:1}100%{opacity:0;transform:translateX(12%)}}
+.confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+.arms{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.arm{transform-box:view-box;transform-origin:470px 620px;transform:rotate(-85deg);opacity:0;transition:transform .45s ease-in,opacity .2s .25s}
+.arm.up{transform:rotate(-3deg);opacity:1;transition:transform .75s cubic-bezier(.2,1.45,.4,1),opacity .1s}
+#armPint.up{transform:rotate(0deg)}
+#armPint.cheers{animation:cheers 1.1s ease-in-out 2}
+@keyframes cheers{50%{transform:rotate(22deg)}}
+#slugmic.drop{transform-origin:50% 100%;animation:micdrop 1.5s cubic-bezier(.5,0,.75,0) forwards}
+@keyframes micdrop{0%{transform:none}25%{transform:translateY(-8%) rotate(-6deg)}70%{transform:rotate(88deg)}82%{transform:rotate(78deg)}100%{transform:rotate(86deg)}}
+/* corner judge: small in the bottom corner while the song plays */
+.host.corner{background:none;pointer-events:none;display:block}
+.stage:has(.host.corner:not([hidden])) .who{padding-right:22%}
+.host.corner .htext,.host.corner .spot,.host.corner .arms{display:none}
+.host.corner .slugwrap{position:absolute;right:1%;bottom:0;height:34%;width:auto;max-height:none}
+.host.corner .speech .tail{display:none}
+.host.corner .speech .bubble{left:auto;right:42%;bottom:96%;max-width:min(20ch,46cqw);font-size:clamp(11px,3.6cqh,32px)}
+
+.remote{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;
+  background:radial-gradient(ellipse 50% 60% at 50% 55%,rgba(212,35,48,.22),transparent 70%),var(--ink)}
+.remote[hidden],.startgate[hidden]{display:none}
+.remote .bl{font-size:clamp(44px,7vw,110px)}.remote .cap{color:var(--dim);font-size:clamp(14px,1.5vw,20px)}
+.startgate{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;border:0;cursor:pointer;color:var(--bone);
+  background:radial-gradient(ellipse 50% 60% at 50% 55%,rgba(212,35,48,.3),transparent 70%),var(--ink)}
+.startgate .bl{font-size:clamp(60px,10vw,180px)}.startgate .cap{font-size:clamp(16px,2vw,28px);color:var(--dim)}
+/* the big-screen window: just the stage, edge to edge */
+body.stage-mode{overflow:hidden}
+body.stage-mode .top,body.stage-mode .settings,body.stage-mode .side,body.stage-mode .controls{display:none}
+body.stage-mode .main{display:block;padding:0}
+body.stage-mode .stage{position:fixed;inset:0;aspect-ratio:auto;border-radius:0}
+@media (max-aspect-ratio:1/1){body.stage-mode{background:#000}body.stage-mode .stage{inset:auto;left:0;top:50%;width:100vw;height:56.25vw;transform:translateY(-50%)}}
+
+.host{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:3%;padding:2% 4% 0 0;
+  background:radial-gradient(ellipse 45% 70% at 26% 62%,rgba(212,35,48,.28),transparent 70%),var(--ink);overflow:hidden;container-type:size}
+.host[hidden]{display:none}
+.slugwrap{position:relative;align-self:end;aspect-ratio:1024/1104;max-height:100%;width:100%}
+.slugwrap canvas{position:absolute;inset:0;width:100%;height:100%}
+.mic{position:absolute;left:69.92%;top:42.84%;width:13.28%;z-index:3}
+.speech{position:absolute;inset:0;z-index:2;transform-origin:60% 50%}
+.speech[hidden]{display:none}
+.speech.pop{animation:bub .45s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes bub{from{opacity:0;transform:scale(.85) translateX(-4%)}}
+.speech .tail{position:absolute;left:58%;width:20%;bottom:49%;height:7%;overflow:visible}
+.speech .bubble{position:absolute;left:76%;bottom:51%;width:max-content;max-width:min(22ch,calc(58cqw - 24px));padding:.6em .8em .6em 1.25em;background:var(--bone);color:var(--ink);
+  border:4px solid var(--ink);border-radius:1em;box-shadow:0 0 0 3px var(--bone),0 10px 30px rgba(0,0,0,.45);font:800 clamp(13px,5cqh,46px)/1.15 'Inter Tight',Arial,sans-serif;letter-spacing:-.02em}
+.speech p{margin:0}
+.speech span{opacity:.25;transition:opacity .15s}.speech span.said{opacity:1}
+
+.htext{display:flex;flex-direction:column;gap:clamp(6px,1vw,14px);align-self:end;padding-bottom:8%}
+.htext #hkick{font-size:clamp(14px,1.6vw,24px);color:var(--dim)}
+.htext #hname{font-size:clamp(34px,5.4vw,120px);color:var(--hot);overflow-wrap:anywhere}
+.htext #hsong{font-size:clamp(14px,1.7vw,30px);color:var(--bone);max-width:22ch}
+.htext.pop > *{animation:pop .5s cubic-bezier(.2,1.4,.4,1) both}
+.htext.pop > *:nth-child(2){animation-delay:.08s}.htext.pop > *:nth-child(3){animation-delay:.16s}
+@keyframes pop{from{opacity:0;transform:translateY(18px) scale(.96)}}
+
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.toast{margin-left:auto;font-size:14px;color:var(--hot)}
+</style>
+<div class="main">
+<section aria-label="Player">
+  <div class="stage" id="stage">
+    <div id="yt"></div>
+    <div class="remote" id="remote" hidden><p class="cap">On the big screen</p><p class="bl" id="rname">Ready</p><p class="cap" id="rsong">Queue songs here, they play there</p></div>
+    <button class="startgate" id="startgate" hidden><span class="bl">Slug’s karaoke</span><span class="cap">Drag this window onto the big screen, then click to start</span></button>
+    <div class="idle" id="idle"><p class="bl">Pick a song</p><p class="cap" style="font-size:18px">Search on the right, add a singer, it plays here</p></div>
+    <div class="host" id="host" hidden>
+      <div class="spot" id="spot"></div>
+      <div class="slugwrap"><svg class="arms" viewBox="0 0 1024 1104" aria-hidden="true">
+          <g class="arm" id="armCard">
+            <image href="img/paddle.png" x="65" y="157" width="300" height="568"/>
+            <text id="cardnum" x="215" y="430" text-anchor="middle" font-family="Pirata One, Georgia, serif" font-size="250" fill="#D42330">7</text>
+            <text x="215" y="500" text-anchor="middle" font-family="Inter Tight, Arial, sans-serif" font-weight="800" font-size="30" fill="#151313">out of 10</text>
+            <path d="M470 600 C 390 640, 300 662, 232 642" fill="none" stroke="#291206" stroke-width="42" stroke-linecap="round"/>
+            <path d="M470 600 C 390 640, 300 662, 232 642" fill="none" stroke="#E87E36" stroke-width="31" stroke-linecap="round"/>
+            <path d="M440 612 C 380 640, 320 650, 270 640" fill="none" stroke="#F6A25E" stroke-width="6" stroke-linecap="round" opacity=".7"/>
+            <rect x="183" y="610" width="68" height="64" rx="24" fill="#E87E36" stroke="#291206" stroke-width="6"/>
+            <path d="M200 630 h30 M198 645 h33 M200 660 h28" stroke="#291206" stroke-width="5" stroke-linecap="round"/>
+            <ellipse cx="196" cy="616" rx="18" ry="12" transform="rotate(-20 196 616)" fill="#E87E36" stroke="#291206" stroke-width="5"/>
+          </g>
+          <g class="arm" id="armPint">
+            <image href="img/pint.png" x="168" y="530" width="150" height="278"/>
+            <path d="M470 640 C 400 690, 330 716, 276 704" fill="none" stroke="#291206" stroke-width="42" stroke-linecap="round"/>
+            <path d="M470 640 C 400 690, 330 716, 276 704" fill="none" stroke="#E87E36" stroke-width="31" stroke-linecap="round"/>
+            <rect x="238" y="672" width="64" height="66" rx="24" fill="#E87E36" stroke="#291206" stroke-width="6"/>
+            <path d="M246 690 h26 M244 705 h28 M246 720 h24" stroke="#291206" stroke-width="5" stroke-linecap="round"/>
+          </g>
+        </svg>
+        <canvas id="slug" width="1024" height="1104" aria-hidden="true"></canvas>
+        <div class="speech" id="bub" hidden>
+          <svg class="tail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M104 0 L104 62 L0 100 Z" fill="#EEE6D4" stroke="#151313" stroke-width="4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>
+          <div class="bubble"><p id="bubtext"></p></div>
+        </div>
+        <img class="mic" id="slugmic" src="img/mic.png" alt="">
+</div>
+      <div class="htext" aria-live="polite">
+        <p class="cap" id="hkick">Your host</p>
+        <p class="bl" id="hname">Pick a song</p>
+        <p class="cap" id="hsong">Search on the right, add a singer</p>
+      </div>
+      <canvas class="confetti" id="confetti" aria-hidden="true"></canvas>
+    </div>
+    <div class="who fade" id="who"><div><p class="cap">Now singing</p><p class="bl" id="whoName"></p></div><p class="cap" id="whoSong"></p></div>
+  </div>
+  <div class="controls">
+    <button class="btn solid" id="playbtn">Play the queue</button>
+    <button class="btn" id="skip" disabled>Next song</button>
+    <button class="btn" id="full">Full screen</button>
+    <button class="btn" id="bigscreen">Open the big screen</button>
+    <button class="btn" id="startshow">Start the show</button>
+    <button class="btn" id="endnight">End the night</button>
+    <span class="toast" id="toast" role="status"></span>
+  </div>
+</section>
+
+<style>
+.side{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--card);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.box h2{font-size:30px}
+form.srch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.results{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto}
+.res{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:start;padding:6px;border-radius:10px}
+.res:hover{background:rgba(238,230,212,.05)}
+.res img{width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;display:block;background:#000}
+.res .t{font-size:14px;line-height:1.25;display:flex;flex-direction:column;gap:6px}
+.res small{color:var(--dim);font-size:13px}
+.res form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.res input{min-height:36px;padding:4px 10px;font-size:15px}
+.q{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.q li{display:grid;grid-template-columns:1.6em minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.q .n{font-family:'Pirata One',Georgia,serif;font-size:24px;color:var(--hot)}
+.q .t b{display:block;text-transform:uppercase;letter-spacing:-.03em}
+.q .t small{color:var(--dim);font-size:13px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.q .acts{display:flex;gap:4px}
+.q li.now{background:rgba(193,18,31,.14);border-radius:10px;padding-inline:8px}
+.empty{color:var(--dim);font-size:14px;padding:6px 0}
+</style>
+<aside class="side">
+  <section class="box" aria-labelledby="sh">
+    <h2 class="bl" id="sh">Find a song</h2>
+    <form class="srch" id="srch"><input class="f" id="qtext" placeholder="Song or artist" autocomplete="off" aria-label="Song or artist"><button class="btn solid">Search</button></form>
+    <p class="note" id="snote"></p>
+    <ul class="results" id="results"></ul>
+  </section>
+  <section class="box" aria-labelledby="qh">
+    <h2 class="bl" id="qh">The queue</h2>
+    <ol class="q" id="queue"></ol>
+  </section>
+</aside>
+</div>
+
+<script src="rive/rive.js"></script>
+<script src="talk.js"></script>
+<script src="lines.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const STAGE = new URLSearchParams(location.search).get('view') === 'stage' || /^#stage/.test(location.hash);
+const bc = 'BroadcastChannel' in window ? new BroadcastChannel('slug-karaoke') : null;
+const send = m => { if (bc) bc.postMessage(m); };
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const unent = t => { const d = document.createElement('textarea'); d.innerHTML = t; return d.value; }; // API titles arrive HTML-escaped
+const store = { get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+                set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const toast = (t, ms = 4000) => { $('#toast').textContent = t; clearTimeout(toast.h); toast.h = setTimeout(() => $('#toast').textContent = '', ms); };
+
+/* ---------- settings ---------- */
+$('#setbtn').onclick = () => { const s = $('#settings'); s.hidden = !s.hidden; $('#setbtn').setAttribute('aria-expanded', String(!s.hidden)); };
+$('#key').value = store.get('ytkey', '');
+$('#key').onchange = () => { store.set('ytkey', $('#key').value.trim()); hint(); };
+const hint = () => { $('#snote').textContent = store.get('ytkey', '') ? 'Searches add “karaoke” and only show videos that can play here.' : 'No YouTube key yet: paste a YouTube link above instead, or add a key in Settings.'; };
+hint();
+
+/* ---------- queue ---------- */
+let queue = store.get('kq2', []), cur = store.get('kcur', -1);
+const saveQ = () => { store.set('kq2', queue); store.set('kcur', cur); drawQ(); send({ t: 'q' }); };
+function drawQ(){
+  $('#queue').innerHTML = queue.length ? queue.map((x, i) => `<li class="${i === cur ? 'now' : ''}"><span class="n">${i + 1}</span>
+    <span class="t"><b>${esc(x.who)}</b><small>${esc(x.title)}</small></span>
+    <span class="acts"><button class="btn sm" data-play="${i}" aria-label="Play now">Play</button><button class="btn sm" data-up="${i}" ${i ? '' : 'disabled'} aria-label="Move up">Up</button><button class="btn sm" data-del="${i}" aria-label="Remove">✕</button></span></li>`).join('')
+    : `<li class="empty">Nothing queued. Search for a song and add a singer.</li>`;
+  document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => playAt(+b.dataset.play));
+  document.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const i = +b.dataset.up; [queue[i - 1], queue[i]] = [queue[i], queue[i - 1]];
+    if (cur === i) cur--; else if (cur === i - 1) cur++; saveQ(); });
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const i = +b.dataset.del; queue.splice(i, 1); if (i < cur) cur--; else if (i === cur) cur = -1; saveQ(); });
+  $('#skip').disabled = !(cur >= 0 && cur < queue.length - 1);
+}
+function addToQueue(item){ queue.push(item); saveQ(); toast(`${item.who} is number ${queue.length} in the queue`); }
+
+/* ---------- search ---------- */
+const idFrom = s => { const m = String(s).match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(s) ? s : null); };
+$('#srch').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('#qtext').value.trim(); if (!q) return;
+  const id = idFrom(q);
+  if (id) { showResults([{ id, title: 'YouTube video', channel: 'From a pasted link', thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` }]); return; }
+  const key = store.get('ytkey', '');
+  if (!key) { $('#results').innerHTML = `<li class="empty">Add a YouTube key in Settings to search, or paste a YouTube link here.</li>`; return; }
+  $('#results').innerHTML = `<li class="empty">Searching…</li>`;
+  const u = new URL('https://www.googleapis.com/youtube/v3/search');
+  Object.entries({ part: 'snippet', type: 'video', videoEmbeddable: 'true', videoSyndicated: 'true', maxResults: '12', q: /karaoke/i.test(q) ? q : q + ' karaoke', key }).forEach(([k, v]) => u.searchParams.set(k, v));
+  try {
+    const r = await fetch(u); const d = await r.json();
+    if (!r.ok) throw new Error((d.error && d.error.message) || r.status);
+    showResults((d.items || []).map(it => ({ id: it.id.videoId, title: unent(it.snippet.title), channel: unent(it.snippet.channelTitle), thumb: (it.snippet.thumbnails.medium || it.snippet.thumbnails.default).url })));
+  } catch (err) { $('#results').innerHTML = `<li class="empty">Search didn’t work: ${esc(err.message)}. Check the key in Settings, or paste a YouTube link.</li>`; }
+};
+let lastWho = store.get('klastwho', '');
+function showResults(list){
+  if (!list.length) { $('#results').innerHTML = `<li class="empty">No playable results. Try different words.</li>`; return; }
+  $('#results').innerHTML = list.map((x, i) => `<li class="res"><img src="${esc(x.thumb)}" alt="" loading="lazy"><div class="t"><span>${esc(x.title)}</span><small>${esc(x.channel)}</small>
+    <form data-i="${i}"><input class="f" placeholder="Who’s singing?" aria-label="Who’s singing" required><button class="btn sm solid">Queue</button></form></div></li>`).join('');
+  $('#results').querySelectorAll('form').forEach(f => f.onsubmit = e => { e.preventDefault(); const x = list[+f.dataset.i]; const who = f.querySelector('input').value.trim();
+    addToQueue({ id: x.id, title: x.title, who }); lastWho = who; store.set('klastwho', who); f.innerHTML = `<small>Queued for ${esc(who)}</small>`; });
+}
+
+/* ---------- the slug host ---------- */
+const host = (() => {
+  const el = $('#host'), txt = el.querySelector('.htext');
+  let vm = null, r = null, speaking = 0, lookT = null;
+  const on = () => store.get('hoston', '1') === '1';
+  const setMouth = k => { if (!vm) return; for (let i = 0; i < 8; i++) { const p = vm.number('m' + i); if (p) p.value = i === k ? 1 : 0; } };
+  const set = (name, v) => { const p = vm && vm.number(name); if (p) p.value = v; };
+  try {
+    rive.RuntimeLoader.setWasmUrl('rive/rive.wasm');
+    r = new rive.Rive({ src: 'slughost.riv', canvas: $('#slug'), autoplay: true, stateMachines: 'Host', autoBind: true,
+      layout: new rive.Layout({ fit: rive.Fit.Contain, alignment: rive.Alignment.BottomCenter }),
+      onLoad: () => { r.resizeDrawingSurfaceToCanvas(); vm = r.viewModelInstance; wander(); } });
+  } catch (e) { console.warn('Host could not start', e); }
+  function wander(){ clearTimeout(lookT); set('lookX', Math.random() * 2 - 1); set('lookY', Math.random() * 1.4 - .7); lookT = setTimeout(wander, 1200 + Math.random() * 2600); }
+  const hype = () => { const t = vm && vm.trigger('hype'); if (t) t.trigger(); };
+  const cool = v => set('cool', v ? 1 : 0);
+
+  const clean = t => String(t || '').replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\b(karaoke|version|instrumental|lyrics?|with|hd|official|video|sing ?king|by)\b/gi, ' ')
+    .replace(/[|•·]+.*$/, '').replace(/\s{2,}/g, ' ').replace(/^[\s\-–]+|[\s\-–]+$/g, '').trim();
+  const cleanTitle = clean; const clean2 = t => { const c = cleanTitle(t); return /^(youtube( video)?|video|link)$/i.test(c) ? '' : c; };
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const voices = () => (window.speechSynthesis ? speechSynthesis.getVoices() : []);
+  function fillVoices(){
+    const sel = $('#hvoice'), v = voices(); if (!v.length) return;
+    const want = store.get('hvoice', '');
+    sel.innerHTML = '<option value="">Best British voice</option>' + v.filter(x => /^en/i.test(x.lang)).map(x => `<option value="${esc(x.name)}" ${x.name === want ? 'selected' : ''}>${esc(x.name)} (${esc(x.lang)})</option>`).join('');
+  }
+  if (window.speechSynthesis) { fillVoices(); speechSynthesis.onvoiceschanged = fillVoices; }
+  $('#hvoice').onchange = () => store.set('hvoice', $('#hvoice').value);
+  $('#hoston').value = store.get('hoston', '1');
+  $('#hoston').onchange = () => { store.set('hoston', $('#hoston').value); if (!on()) { el.hidden = true; if (window.speechSynthesis) speechSynthesis.cancel(); } };
+  const voice = () => { const v = voices(), want = store.get('hvoice', '');
+    return v.find(x => x.name === want) || v.find(x => /daniel|uk english male|george|arthur|ryan/i.test(x.name) && /en-GB/i.test(x.lang)) || v.find(x => /en-GB/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang)) || null; };
+
+  let words = [];
+  function bubble(text){ const p = $('#bubtext'); p.innerHTML = ''; words = [];
+    text.split(/(\s+)/).forEach(w => { if (!w.trim()) p.append(w); else { const sp = document.createElement('span'); sp.textContent = w; p.append(sp); words.push(sp); } });
+    const b = $('#bub'); b.hidden = false; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+  const reveal = i => words.forEach((sp, j) => sp.classList.toggle('said', j <= i));
+  let talk = null;
+  /* ElevenLabs: the real voice, with each character's timing so the mouth and bubble land on the words */
+  const EL_DEFAULT = 'JBFqnCBsd6RMkjVDRZzb';
+  const elKey = () => store.get('elkey', ''), elVoice = () => store.get('elvoice', '') || EL_DEFAULT;
+  const elCache = new Map(); let elDownUntil = 0, elWarned = false;
+  function elFetch(text){
+    const k = elVoice() + '|' + text;
+    if (elCache.has(k)) return elCache.get(k);
+    const p = fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(elVoice())}/with-timestamps?output_format=mp3_44100_128`, {
+        method: 'POST', headers: { 'xi-api-key': elKey(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: .38, similarity_boost: .8, style: .45, use_speaker_boost: true } }) })
+      .then(async r => { if (!r.ok) { const e = new Error('ElevenLabs ' + r.status); e.status = r.status; try { e.detail = (await r.json()).detail; } catch {} throw e; } return r.json(); })
+      .then(j => ({ audio: 'data:audio/mpeg;base64,' + j.audio_base64, al: j.alignment || j.normalized_alignment }));
+    p.catch(() => elCache.delete(k));
+    elCache.set(k, p); if (elCache.size > 40) elCache.delete(elCache.keys().next().value);
+    return p;
+  }
+  const elOn = () => !!elKey() && Date.now() > elDownUntil;
+  function elFail(e){
+    elDownUntil = Date.now() + (e && (e.status === 401 || e.status === 403) ? 864e5 : 120000); // bad key: give up for the night; otherwise retry in 2 min
+    if (!elWarned) { elWarned = true; toast(`ElevenLabs didn’t answer (${e && e.status ? e.status : 'no connection'}), so the host is using the laptop voice`, 8000); }
+  }
+  // word timings from ElevenLabs' character timings
+  function wordTimes(t, al){
+    const st = al && al.character_start_times_seconds, en = al && al.character_end_times_seconds;
+    if (!st || !st.length) return null;
+    const scale = al.characters.length / Math.max(1, t.text.length); // the same text, unless ElevenLabs normalised it
+    return t.toks.map(w => { const a = Math.min(st.length - 1, Math.round(w.at * scale)), b = Math.min(en.length - 1, Math.round((w.at + w.w.length - 1) * scale));
+      return { start: st[a] * 1000, dur: (en[b] - st[a]) * 1000 }; });
+  }
+  function sayEleven(text, my){
+    return elFetch(text).then(res => new Promise((ok, bad) => {
+      if (my !== speaking) return ok();
+      const au = voicePlayer; au.onplaying = au.onended = au.onerror = null; au.src = res.audio; au.volume = 1; current = au;
+      talk.text = text;
+      au.onplaying = () => { const wt = wordTimes({ text, toks: talk.toks }, res.al); if (wt) talk.timed(wt); else talk.start(); };
+      au.onended = () => ok(); au.onerror = () => bad(new Error('audio'));
+      au.play().catch(bad);
+    }));
+  }
+  let current = null;
+  const voicePlayer = new Audio(); voicePlayer.preload = 'auto';
+  let unlocked = false, lastUtter = null;
+  function unlock(){ // phones only allow sound that starts from a tap: the first tap unlocks speech and audio for the rest of the night
+    if (unlocked) return; unlocked = true;
+    try { if (window.speechSynthesis && !speechSynthesis.speaking) { const u = new SpeechSynthesisUtterance('.'); u.volume = 0; u.rate = 2; lastUtter = u; speechSynthesis.speak(u); } } catch {}
+    try { voicePlayer.src = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAACAAAAlgAY2NjY2NjY2NjY2Njenp6enp6enp6enp6kJCQkJCQkJCQkJCQkKampqampqampqampr29vb29vb29vb29vb3T09PT09PT09PT09Pp6enp6enp6enp6enp////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQC1AAAAAAAAAJYSfNfLwAAAAAAAAAAAAAAAAD/8yDEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVV//MixCcAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVX/8yDETwAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//MgxHYAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zIMSdAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/8yLExAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zIMTYAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/8yDE2AAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV'; voicePlayer.play().catch(() => {}); } catch {}
+  }
+  ['pointerdown', 'touchend', 'keydown'].forEach(e => document.addEventListener(e, unlock, { capture: true }));
+  const hush = () => { if (current) { try { current.pause(); current.onended && current.onended(); } catch {} current = null; }
+    if (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending) && !(lastUtter && lastUtter.volume === 0)) speechSynthesis.cancel(); };
+  function sayBuiltIn(text, my, rate){
+    return new Promise(ok => {
+      if (!window.speechSynthesis) { talk.start(); setTimeout(ok, talk.total + 200); return; }
+      // iPhones drop a line spoken straight after a cancel, so only cancel a real line, never the silent unlock
+      if ((speechSynthesis.speaking || speechSynthesis.pending) && lastUtter && lastUtter.volume > 0) speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text); lastUtter = u;
+      const v = voice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB';
+      u.rate = rate; u.pitch = .85; u.volume = 1;
+      let started = false;
+      u.onstart = () => { started = true; if (!talk.driven) talk.start(); };
+      u.onboundary = e => { if (!e.name || e.name === 'word') talk.boundary(e.charIndex); };
+      u.onend = u.onerror = () => ok();
+      speechSynthesis.speak(u);
+      setTimeout(() => { if (!started && my === speaking) { talk.start(); setTimeout(ok, talk.total + 200); silentNote(); } }, 900); // no voice here: mime it
+    });
+  }
+  let noted = false;
+  const silentNote = () => { if (noted) return; noted = true; toast('Can’t hear him? Turn off silent mode, or open this page in Safari or Chrome', 9000); };
+  function say(text){
+    bubble(text);
+    const my = ++speaking, rate = 1;
+    if (talk) talk.stop(); hush();
+    talk = SlugTalk(text, setMouth, (ci, i) => { if (my === speaking) reveal(i); }, rate);
+    const voiced = elOn() ? sayEleven(text, my).catch(e => { elFail(e); return my === speaking ? sayBuiltIn(text, my, rate) : null; }) : sayBuiltIn(text, my, rate);
+    const guard = new Promise(ok => setTimeout(ok, Math.max(12000, talk.total * 3))); // never hang the night on a stuck voice
+    return Promise.race([voiced, guard]).then(() => { if (my === speaking) { talk.stop(); reveal(1e9); } return new Promise(ok => setTimeout(ok, 450)); });
+  }
+  /* settings */
+  $('#elkey').value = elKey(); $('#elvoice').value = store.get('elvoice', '');
+  $('#elkey').onchange = () => { store.set('elkey', $('#elkey').value.trim()); elDownUntil = 0; elWarned = false; elCache.clear(); };
+  $('#elvoice').onchange = () => { store.set('elvoice', $('#elvoice').value.trim()); elCache.clear(); };
+  $('#eltest').onclick = () => {
+    if (!elKey()) { $('#elnote').textContent = 'Paste a key first'; return; }
+    $('#elnote').textContent = 'Asking ElevenLabs…';
+    elFetch('Testing, testing. Is this thing on? Lovely. I am your host.').then(r => { $('#elnote').textContent = 'Working'; const a = new Audio(r.audio); a.play().catch(() => {}); })
+      .catch(e => { $('#elnote').textContent = e.status === 401 ? 'That key was refused' : e.status === 404 || e.status === 400 ? 'Check the voice ID' : e.status === 429 ? 'Out of credits or too many requests' : 'No answer: ' + (e.status || 'check the connection'); });
+  };
+  // fetch the next lines while the current song plays, so there is no wait between songs
+  const prepared = new Map();
+  const isStag = w => !!window.SLUG_LINES && window.SLUG_LINES.people.johnny.match.test(w || '');
+  function introLine(x){
+    const song = clean2(x.title) || 'a mystery banger', p = person(x.who);
+    if (p && p.roast) return pick(p.roast) + ' ' + pick(p.intro)(x.who, song); // Johnny: a roast first, every time
+    return (p && Math.random() < .85 ? pick(p.intro) : pick(L.intro))(x.who, song);
+  }
+  function prepare(x){
+    if (!on() || !x) return;
+    const lines = { intro: introLine(x) };
+    prepared.set(x.id + '|' + x.who, lines);
+    if (elOn()) elFetch(lines.intro).catch(() => {});
+  }
+
+  /* ---- staging: spotlight, scorecard, confetti, corner judge ---- */
+  const spot = $('#spot'), conf = $('#confetti');
+  const armPint = on => { const g = $('#armPint'); g.classList.remove('cheers'); g.classList.toggle('up', on); };
+  const micLevel = () => { const m = window.__lvl; return m && Date.now() - m.at < 1500 ? m.v : null; };
+  function show(kick, name, song, sweep){
+    corner(false); idleGen++;
+    $('#hkick').textContent = kick; $('#hname').textContent = name; $('#hsong').textContent = song;
+    txt.classList.remove('pop'); void txt.offsetWidth; txt.classList.add('pop');
+    el.hidden = false; refit(); armPint(false); $('#slugmic').classList.remove('drop');
+    if (sweep) { spot.classList.remove('go'); void spot.offsetWidth; spot.classList.add('go'); }
+  }
+  let fitW = 0, fitH = 0;
+  const refit = () => { if (!r) return; const c = $('#slug'), w = c.clientWidth, h = c.clientHeight; if (!w || (w === fitW && h === fitH)) return;
+    fitW = w; fitH = h; requestAnimationFrame(() => r.resizeDrawingSurfaceToCanvas()); };
+  if (window.ResizeObserver) new ResizeObserver(refit).observe($('#slug'));
+  const mood = n => set('mood', n);
+  const bop = on => set('bop', on ? 1 : 0);
+  function eyeRoll(){ clearTimeout(lookT); let a = 0; const t = setInterval(() => { a += .35; set('lookX', Math.cos(a + 1.6)); set('lookY', -Math.sin(a + 1.6)); if (a > 6.6) { clearInterval(t); wander(); } }, 40); }
+  function confetti(n = 160){
+    const c = conf, g = c.getContext('2d'), w = c.width = c.clientWidth * devicePixelRatio, h = c.height = c.clientHeight * devicePixelRatio;
+    const cols = ['#D42330', '#EEE6D4', '#E87E36', '#FCCF9D', '#C1121F'];
+    const ps = Array.from({ length: n }, () => ({ x: w * (.15 + Math.random() * .7), y: -20 - Math.random() * h * .4, vx: (Math.random() - .5) * 6, vy: 2 + Math.random() * 5,
+      r: Math.random() * 6, vr: (Math.random() - .5) * .3, s: (6 + Math.random() * 10) * devicePixelRatio, c: cols[Math.floor(Math.random() * cols.length)] }));
+    const t0 = performance.now();
+    (function f(t){ g.clearRect(0, 0, w, h); ps.forEach(p => { p.x += p.vx; p.y += p.vy * devicePixelRatio; p.vy += .04; p.r += p.vr; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore(); });
+      if (t - t0 < 4500) requestAnimationFrame(f); else g.clearRect(0, 0, w, h); })(t0);
+  }
+  function showCard(n){ armPint(false); $('#cardnum').textContent = n; $('#armCard').classList.add('up'); }
+  const hideCard = () => $('#armCard').classList.remove('up');
+
+  // the corner judge: small in the corner while the song plays, bopping, reacting to the mics
+  let judge = null;
+  function corner(onOff, who){
+    clearInterval(judge && judge.t); 
+    el.classList.toggle('corner', !!onOff); bop(!!onOff);
+    if (!onOff) { judge = judge && { ...judge, t: null }; return; }
+    el.hidden = false; $('#bub').hidden = true; mood(0); cool(false); refit();
+    judge = { who, n: 0, sum: 0, heard: 0, quietFor: 0, loudFor: 0, lastHeckle: Date.now() + 15000, started: Date.now(), t: null };
+    judge.t = setInterval(() => {
+      const j = judge, lvl = micLevel();
+      if (lvl !== null) { j.n++; j.sum += lvl; if (lvl > .12) j.heard++; j.quietFor = lvl < .1 ? j.quietFor + .25 : 0; j.loudFor = lvl > .7 ? j.loudFor + .25 : 0; }
+      const now = Date.now(), free = now - j.lastHeckle > 28000 && speaking === quietSpeech;
+      if (j.loudFor >= 1) { j.loudFor = -6; mood(2); setTimeout(() => mood(0), 1400); if (free) { j.lastHeckle = now; heckle(pick(L.heckleLoud)(who)); } }
+      else if (free && j.quietFor >= 12 && now - j.started > 20000) { j.quietFor = 0; j.lastHeckle = now; cool(true); heckle(pick(L.heckleQuiet)(who)).then(() => cool(false)); }
+      else if (free && now - j.lastHeckle > 55000 + Math.random() * 30000) { j.lastHeckle = now; heckle(pick((person(who) && Math.random() < .6) ? person(who).heckle : L.heckleRandom)(who)); }
+    }, 250);
+  }
+  let quietSpeech = 0;
+  function heckle(text){ // silent: just the bubble and his mouth, so he never talks over the singer
+    bubble(text); const my = ++speaking; quietSpeech = speaking;
+    if (talk) talk.stop(); talk = SlugTalk(text, setMouth, (ci, i) => { if (my === speaking) reveal(i); }, 1); talk.start();
+    return new Promise(ok => setTimeout(() => { if (my === speaking) { talk.stop(); reveal(1e9); setTimeout(() => { if (my === speaking) $('#bub').hidden = true; quietSpeech = speaking; ok(); }, 2200); } else ok(); }, talk.total + 200));
+  }
+  function score(who){
+    if (isStag(who)) return Math.random() < .5 ? 11 : 1;
+    const j = judge && judge.who === who ? judge : null;
+    let base;
+    if (j && j.n > 40) { const avg = j.sum / j.n, part = j.heard / j.n; base = 2 + 8 * Math.min(1, avg * 1.4 + part * .5); }
+    else base = 4 + Math.random() * 5;
+    return Math.max(1, Math.min(10, Math.round(base + (Math.random() * 3 - 1.5))));
+  }
+  async function verdict(who){
+    const n = score(who);
+    showCard(n);
+    if (n >= 8) { mood(2); hype(); confetti(); setTimeout(() => mood(0), 1600); }
+    else if (n <= 4) { mood(1); eyeRoll(); }
+    const p = person(who);
+    const line = isStag(who) ? pick(n === 11 ? p.eleven : p.one)
+      : (p && p.verdict && Math.random() < .7 ? pick(p.verdict) : pick(n >= 8 ? L.verdictHigh : n >= 5 ? L.verdictMid : L.verdictLow))(who, n);
+    await say(line);
+    hideCard(); mood(0);
+    await new Promise(t => setTimeout(t, 500));
+  }
+
+  const L = window.SLUG_LINES;
+  const person = w => Object.values(L.people).find(p => p.match.test(w || ''));
+  async function introduce(x, prev){
+    if (!on()) return;
+    const song = clean2(x.title) || 'a mystery banger';
+    const key = x.id + '|' + x.who, lines = prepared.get(key) || { intro: introLine(x) };
+    prepared.delete(key);
+    if (prev) { show('That was', prev, 'The judge’s verdict'); await verdict(prev); }
+    show('Up next', x.who, song, true); cool(false);
+    if (isStag(x.who)) { mood(2); setTimeout(() => mood(0), 1500); }
+    hype();
+    await say(lines.intro);
+    await new Promise(t => setTimeout(t, 700));
+  }
+  async function idle(prev){
+    if (!on()) return false;
+    if (prev) { show('That was', prev, 'The judge’s verdict'); await verdict(prev); }
+    show('The queue is empty', 'Who’s next?', STAGE ? 'Pick a song on the laptop' : 'Pick a song on the right'); cool(true); armPint(true);
+    await say(pick(L.idle));
+    const gen = ++idleGen; // keep chatting every minute or so until something happens
+    (function chat(){ setTimeout(async () => { if (gen !== idleGen || el.hidden || el.classList.contains('corner')) return; await say(pick(L.idle)); chat(); }, 45000 + Math.random() * 30000); })();
+    return true;
+  }
+  let entered = false, idleGen = 0;
+  async function entrance(){
+    if (!on()) return;
+    entered = true; speaking++;
+    const wrap = $('.slugwrap'); wrap.style.visibility = 'hidden'; // hide the frame where he jumps off-stage to start the slide
+    show('Welcome to', 'Slug’s stag', 'Karaoke night'); cool(false); mood(0);
+    const t = vm && vm.trigger('enter'); if (t) t.trigger();
+    setTimeout(() => { wrap.style.visibility = ''; }, 120);
+    const talking = say(pick(L.welcome)); // starts now, while the tap still counts, so phones let him speak
+    await Promise.all([talking, new Promise(ok => setTimeout(ok, 2000))]);
+    confetti(120);
+  }
+  async function finale(){
+    if (!on()) return;
+    show('That’s a wrap', 'Goodnight', 'Congratulations, Johnny and Lou', true); cool(false); mood(0);
+    armPint(true); setTimeout(() => $('#armPint').classList.add('cheers'), 800);
+    await say(`That's it from me. Johnny, Lou, congratulations, you beautiful slugs. Everyone else, drink some water. Slug out.`);
+    cool(true); $('#slugmic').classList.remove('drop'); void $('#slugmic').offsetWidth; $('#slugmic').classList.add('drop');
+    setTimeout(() => confetti(220), 900);
+  }
+  return { introduce, idle, show, prepare, corner, entrance, finale, get entered(){ return entered; },
+    hide: () => { corner(false); el.hidden = true; $('#bub').hidden = true; hush(); }, on,
+    stop: () => { idleGen++; speaking++; if (talk) talk.stop(); hush(); setMouth(0); $('#bub').hidden = true; hideCard(); mood(0); } };
+})();
+if (host.on()) { $('#idle').hidden = true; host.show('Your host', 'Pick a song', STAGE ? 'Queue songs on the laptop' : 'Search on the right, add a singer'); }
+
+/* ---------- two screens: this laptop runs the queue, a second window plays on the big screen ---------- */
+let stageSeen = 0, wasRemote = false;
+const remote = () => !STAGE && Date.now() - stageSeen < 5000;
+let phase = { kick: '', name: '', song: '' };
+function reloadQ(){ queue = store.get('kq2', []); cur = store.get('kcur', -1); drawQ(); }
+if (STAGE) {
+  document.body.classList.add('stage-mode'); document.title = 'Big screen · Slug’s karaoke';
+  $('#startgate').hidden = false;
+  $('#startgate').onclick = () => { $('#startgate').hidden = true; document.documentElement.requestFullscreen().catch(() => {}); };
+  setInterval(() => send({ t: 'hi', phase }), 1500); send({ t: 'hi', phase });
+}
+function remoteUI(){
+  const r = remote();
+  if (r !== wasRemote) {
+    wasRemote = r; $('#remote').hidden = !r; $('#full').hidden = r;
+    $('#bigscreen').textContent = r ? 'Big screen connected' : 'Open the big screen';
+    if (r) { turn++; host.stop(); host.hide(); try { player.stopVideo(); } catch {} }
+    else if (!STAGE) toast('The big screen closed, so songs play here again', 6000);
+  }
+}
+if (!STAGE) setInterval(remoteUI, 1000);
+if (bc) bc.onmessage = ({ data: m }) => {
+  if (!m) return;
+  if (m.t === 'q') reloadQ();
+  if (STAGE) {
+    if (m.t === 'play') { reloadQ(); playAt(m.i); }
+    if (m.t === 'next') { reloadQ(); next(false); }
+    if (m.t === 'vol' && ready) player.setVolume(m.v);
+    if (m.t === 'lvl') window.__lvl = { v: m.v, at: Date.now() };
+    if (m.t === 'show') startShow();
+    if (m.t === 'finale') endNight();
+    if (m.t === 'ask') send({ t: 'hi', phase });
+  } else if (m.t === 'hi') {
+    stageSeen = Date.now(); remoteUI();
+    $('#rname').textContent = m.phase.name || 'Ready'; $('#rsong').textContent = m.phase.song || 'Queue songs here, they play there';
+    $('#remote').querySelector('.cap').textContent = m.phase.kick || 'On the big screen';
+  }
+};
+if (!STAGE) send({ t: 'ask' });
+$('#bigscreen').onclick = () => {
+  const w = window.open(location.pathname + '?view=stage', 'slugstage', 'popup,width=1280,height=720');
+  if (!w) toast('The browser blocked the new window. Allow pop-ups for this site, then try again.', 9000);
+  else toast('Drag the new window onto the big screen and click it to start', 8000);
+};
+
+/* ---------- the player ---------- */
+let player = null, ready = false;
+window.onYouTubeIframeAPIReady = () => {
+  player = new YT.Player('yt', { playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1 },
+    events: { onReady: () => { ready = true; player.setVolume(+$('#mvol').value); },
+              onStateChange: e => { if (e.data === 0) next(true); if (e.data === 1) flashWho(); },
+              onError: e => { const x = queue[cur]; toast(`${x ? x.title : 'That video'} won’t play here, skipping`, 6000); next('skip'); } } });
+};
+const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => toast('YouTube couldn’t load. Check the internet connection.', 10000); document.head.appendChild(s);
+let turn = 0, songAt = 0;
+async function playAt(i, prev){
+  if (remote()) { send({ t: 'play', i }); return; }
+  if (!ready) { toast('The player is still loading…'); return; }
+  if (i < 0 || i >= queue.length) return;
+  const my = ++turn; host.stop(); $('#who').classList.add('fade');
+  cur = i; saveQ(); const x = queue[i];
+  $('#idle').hidden = true; $('#whoName').textContent = x.who; $('#whoSong').textContent = x.title;
+  try { player.stopVideo(); } catch {}
+  phase = { kick: 'Up next', name: x.who, song: x.title }; send({ t: 'hi', phase });
+  if (host.on() && !host.entered) { await host.entrance(); if (my !== turn) return; }
+  await host.introduce(x, prev);
+  if (my !== turn) return; // someone pressed Play or Next while he was talking
+  if (host.on()) host.corner(true, x.who); else host.hide(); songAt = Date.now(); player.loadVideoById(x.id); phase = { kick: 'Now singing', name: x.who, song: x.title }; send({ t: 'hi', phase });
+  setTimeout(() => host.prepare(queue[cur + 1], x.who), 4000);
+}
+async function next(auto){
+  if (remote()) { send({ t: 'next' }); return; }
+  const sang = auto === true || (auto === false && songAt && Date.now() - songAt > 30000); // a Next pressed after 30s still gets judged
+  const prev = sang && queue[cur] ? queue[cur].who : ''; songAt = 0;
+  if (cur < queue.length - 1) playAt(cur + 1, prev);
+  else { const my = ++turn; cur = queue.length; saveQ(); phase = { kick: 'The queue is empty', name: 'Who’s next?', song: 'Pick a song on the laptop' }; send({ t: 'hi', phase }); $('#who').classList.add('fade'); if (auto) try { player.stopVideo(); } catch {}
+    if (host.on()) { $('#idle').hidden = true; await host.idle(prev); } else { $('#idle').hidden = false; $('#idle').querySelector('.bl').textContent = 'Who’s next?'; } }
+}
+function flashWho(){ const w = $('#who'); w.classList.remove('fade'); clearTimeout(flashWho.h); flashWho.h = setTimeout(() => w.classList.add('fade'), 7000); }
+$('#playbtn').onclick = () => { if (!queue.length) { toast('Queue a song first'); return; } playAt(cur >= 0 && cur < queue.length ? cur : (cur >= queue.length ? queue.length - 1 : 0)); };
+$('#skip').onclick = () => next(false);
+async function startShow(){ if (remote()) { send({ t: 'show' }); return; } turn++; host.stop(); try { player.stopVideo(); } catch {} $('#idle').hidden = true; await host.entrance(); }
+async function endNight(){ if (remote()) { send({ t: 'finale' }); return; } turn++; host.stop(); try { player.stopVideo(); } catch {} $('#idle').hidden = true; $('#who').classList.add('fade'); await host.finale(); }
+$('#startshow').onclick = startShow; $('#endnight').onclick = endNight;
+$('#full').onclick = () => { const st = $('#stage'); (document.fullscreenElement ? document.exitFullscreen() : st.requestFullscreen()).catch(() => {}); };
+drawQ();
+
+/* ---------- the mics ---------- */
+let ctx, src, stream, nodes, muted = false, raf;
+const pct = id => +$('#' + id).value / 100;
+function impulse(secs){ const len = Math.floor(ctx.sampleRate * secs), b = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); } return b; }
+function build(){
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 110;
+  const notch = ctx.createBiquadFilter(); notch.type = 'peaking'; notch.frequency.value = 2500; notch.gain.value = -4; notch.Q.value = 1.2;
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -26; comp.ratio.value = 4; comp.attack.value = .005; comp.release.value = .2;
+  const gain = ctx.createGain(), dry = ctx.createGain();
+  const dly = ctx.createDelay(1); dly.delayTime.value = .28; const fb = ctx.createGain(); const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 3200; const wetE = ctx.createGain();
+  const conv = ctx.createConvolver(); conv.buffer = impulse(2.4); const wetR = ctx.createGain();
+  const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -3; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .1;
+  const master = ctx.createGain(), meter = ctx.createAnalyser(); meter.fftSize = 1024;
+  src.connect(hp); hp.connect(notch); notch.connect(comp); comp.connect(gain); comp.connect(meter);
+  gain.connect(dry); dry.connect(lim);
+  gain.connect(dly); dly.connect(tone); tone.connect(fb); fb.connect(dly); tone.connect(wetE); wetE.connect(lim);
+  gain.connect(conv); conv.connect(wetR); wetR.connect(lim);
+  lim.connect(master); master.connect(ctx.destination);
+  nodes = { input: hp, gain, fb, wetE, wetR, master, meter }; apply();
+}
+function apply(){ if (!nodes) return; const t = ctx.currentTime;
+  nodes.gain.gain.setTargetAtTime(pct('vol'), t, .03); nodes.fb.gain.setTargetAtTime(pct('echo') * .45, t, .05);
+  nodes.wetE.gain.setTargetAtTime(pct('echo') * .55, t, .05); nodes.wetR.gain.setTargetAtTime(pct('verb') * .9, t, .05);
+  nodes.master.gain.setTargetAtTime(muted ? 0 : 1, t, .02); }
+function meterLoop(){ const a = nodes.meter, d = new Float32Array(a.fftSize);
+  const tick = () => { a.getFloatTimeDomainData(d); let s2 = 0; for (const v of d) s2 += v * v;
+    const db = 20 * Math.log10(Math.sqrt(s2 / d.length) + 1e-6), lv = muted ? 0 : Math.max(0, Math.min(1, (db + 60) / 54)); $('#lvl').style.width = lv * 100 + '%';
+    window.__lvl = { v: lv, at: Date.now() }; if (!tick.sent || Date.now() - tick.sent > 200) { tick.sent = Date.now(); send({ t: 'lvl', v: lv }); } raf = requestAnimationFrame(tick); };
+  cancelAnimationFrame(raf); tick(); }
+async function openMic(deviceId){
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: deviceId ? { exact: deviceId } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  if (!ctx) ctx = new AudioContext({ latencyHint: 'interactive' }); await ctx.resume();
+  if (src) src.disconnect(); src = ctx.createMediaStreamSource(stream);
+  if (!nodes) build(); else src.connect(nodes.input);
+  meterLoop();
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'), id = stream.getAudioTracks()[0].getSettings().deviceId;
+  $('#dev').innerHTML = devs.map(d => `<option value="${esc(d.deviceId)}" ${d.deviceId === id ? 'selected' : ''}>${esc(d.label || 'Microphone')}</option>`).join('');
+  $('#micpill').className = 'pill live'; $('#miclbl').textContent = 'Mics live'; $('#micbtn').disabled = true; $('#mute').disabled = false;
+  toast(`Listening to ${stream.getAudioTracks()[0].label || 'the microphone'}. Wrong one? Change it in Settings.`, 7000);
+}
+$('#micbtn').onclick = async () => { try { await openMic(); } catch { toast('The browser didn’t get the microphone. Allow it from the icon in the address bar, then try again.', 9000); } };
+$('#dev').onchange = async () => { try { await openMic($('#dev').value); } catch { toast('Couldn’t switch to that microphone.'); } };
+const toggle = () => { if (!nodes) return; muted = !muted; $('#micpill').className = 'pill ' + (muted ? 'muted' : 'live'); $('#miclbl').textContent = muted ? 'Muted' : 'Mics live'; $('#mute').textContent = muted ? 'Unmute' : 'Mute'; apply(); };
+$('#mute').onclick = toggle;
+document.addEventListener('keydown', e => { if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (e.code === 'Space') { e.preventDefault(); toggle(); } if (e.key === 'n' || e.key === 'N') next(false); if (e.key === 'f' || e.key === 'F') $('#full').click(); });
+['vol', 'echo', 'verb', 'mvol'].forEach(id => { const el = $('#' + id); const v = store.get('k-' + id, null); if (v !== null) el.value = v; const show = () => $('#' + id + 'o').textContent = el.value + '%'; show();
+  el.oninput = () => { show(); store.set('k-' + id, el.value); if (id === 'mvol') { if (ready) player.setVolume(+el.value); send({ t: 'vol', v: +el.value }); } else apply(); }; });
+}
+</script>
+</body>
+</html>
