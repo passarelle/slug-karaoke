@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slug or a slug?</title>
+<meta name="claude:search" content="A party guessing game in the style of a wedding invite: a zoomed-in crop of a photo appears in a silver digital camera and the room bets whether it shows the groom or an actual slug. Played on a board of numbered boxes with hidden drinking forfeits, a banker's deal-or-no-deal offer and a final box opened at the end. Cream paper, red blackletter and black screens.">
+<style>@font-face{font-family:'Pirata One';src:url(fonts/pirata-one.woff2) format('woff2')}@font-face{font-family:'Inter Tight';src:url(fonts/inter-tight.woff2) format('woff2');font-weight:100 900}</style>
+<style>
+/* VOICE: a stag-do game show, loud but tidy, dressed exactly like Slug and Lou's invite.
+   IDEA: Deal or No Deal played through the silver digital camera on the invite.
+   PICTURE: the camera, its screen showing a tight crop that zooms out on the reveal; the box board.
+   COLOUR and TYPE: cream folded paper, invite red #C1121F, oxblood #7A2E28, black #151313; Pirata One blackletter + Inter Tight heavy caps.
+   LAYOUT: one centred stage per step; board with the forfeit ladder beside it, stacked on phones. */
+:root{color-scheme:light;--cream:#EEE8D8;--red:#C1121F;--hot:#D42330;--ox:#7A2E28;--ink:#151313;--bone:#EEE6D4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--cream) url(img/paper.jpg) center/cover fixed;color:var(--ox);font:600 17px/1.3 'Inter Tight',Arial,sans-serif;overflow-x:clip}
+body.night{background:var(--ink);color:var(--bone)}
+.bl{font-family:'Pirata One',Georgia,serif;font-weight:400;text-transform:uppercase;color:var(--red);line-height:.9;margin:0;letter-spacing:.01em}
+.cap{text-transform:uppercase;font-weight:800;letter-spacing:-.04em;line-height:1;margin:0}
+button{font:inherit;cursor:pointer}
+.btn{min-height:48px;padding:12px 26px;border-radius:999px;border:3px solid var(--ox);background:transparent;color:var(--ox);text-transform:uppercase;font-weight:800;letter-spacing:-.03em;font-size:18px}
+.btn.solid{background:var(--red);border-color:var(--red);color:var(--bone)}
+body.night .btn{border-color:var(--bone);color:var(--bone)}body.night .btn.solid{background:var(--hot);border-color:var(--hot)}
+.btn:focus-visible,.box:focus-visible,.thumb:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px max(4vw,16px);font-size:15px}
+.top .cap{font-size:15px}
+.stage{max-width:1240px;margin:0 auto;padding:8px max(4vw,16px) 48px;display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center}
+.hero{font-size:clamp(64px,11vw,150px)}
+.sub{font-size:clamp(20px,2.4vw,28px)}
+.note{font-size:15px;font-weight:600;max-width:60ch;opacity:.85}
+.oval{display:inline-flex;align-items:center;justify-content:center;padding:14px 34px;border:3px solid currentColor;border-radius:50%;font-weight:800;font-size:clamp(22px,3vw,34px);letter-spacing:-.04em}
+</style>
+<header class="top"><p class="cap" id="status">Slug or a slug?</p><p class="cap" id="mine"></p></header>
+<main class="stage" id="stage" aria-live="polite"></main>
+
+<style>
+.cam{position:relative;width:min(92vw,760px);aspect-ratio:1243/888}
+.cam.small{width:min(80vw,460px)}
+.cam .scr{position:absolute;left:16.73%;top:23.09%;width:47.39%;height:52.03%;overflow:hidden;background:#222}
+.cam .scr img{width:100%;height:100%;object-fit:cover;display:block;transition:transform 1.6s cubic-bezier(.2,.7,.1,1)}
+.cam .frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cam .blank{position:absolute;inset:0;display:grid;place-items:center;color:var(--bone);font-size:clamp(14px,2vw,20px)}
+.rv1{min-height:calc(100vh - 110px);margin-bottom:-36px;justify-content:center;display:flex;flex-direction:column;align-items:center;gap:18px;cursor:pointer;outline:0}
+.rv1 .cam{width:min(98vw,calc((100vh - 96px) * 1.4))}
+.hint{font-size:16px;opacity:0;animation:fadein .6s ease-out 1.8s forwards}
+@keyframes fadein{to{opacity:.6}}
+.rv2{min-height:calc(100vh - 150px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,2.4vh,26px)}
+.rv-truth{font-size:clamp(110px,19vw,260px);color:var(--hot);animation:rise .55s ease-out both}
+.rv-verdict{font-size:clamp(22px,2.6vw,32px);color:var(--bone);animation:rise .5s ease-out .35s both}
+.rv-pun{display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:clamp(10px,2vh,22px);animation:rise .5s ease-out .7s both}
+.rv-forfeit{font-size:clamp(52px,8vw,112px);color:var(--bone);text-wrap:balance;max-width:16ch}
+.rv-who{font-size:clamp(15px,1.6vw,19px);color:var(--bone);opacity:.7}
+.rv-next{margin-top:clamp(8px,2vh,24px);animation:rise .5s ease-out 1s both}
+.truth{font-size:clamp(72px,11vw,150px);animation:rise .6s ease-out .9s both}
+body.night .truth{color:var(--hot)}
+@keyframes rise{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+.verdict{display:flex;flex-direction:column;gap:12px;align-items:center;animation:rise .6s ease-out 1.3s both}
+.forfeit{font-size:clamp(40px,6vw,84px)}
+.stakes{font-size:clamp(22px,3vw,34px)}
+.bet{font-size:clamp(20px,2.6vw,30px);max-width:24ch}
+</style>
+
+<style>
+.board{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:28px;width:100%;align-items:start}
+.boxes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.box{aspect-ratio:4/3;border:0;border-radius:14px;background:var(--red);color:var(--bone);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 6px 0 var(--ox);transition:transform .15s}
+.box:hover:not(:disabled){transform:translateY(-3px)}
+.box .n{font-family:'Pirata One',Georgia,serif;font-size:clamp(34px,5vw,64px);line-height:.9}
+.box small{font-size:13px;text-transform:uppercase;font-weight:800;letter-spacing:-.02em}
+.box.mine{background:var(--ox)}
+.box.open{background:transparent;color:var(--ox);box-shadow:none;border:3px dashed rgba(122,46,40,.45);cursor:default}
+.box.open .n{font-size:clamp(22px,3vw,34px);opacity:.5}
+.ladder{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;text-align:left}
+.ladder li{padding:8px 14px;border-radius:10px;background:rgba(122,46,40,.1);text-transform:uppercase;font-weight:800;letter-spacing:-.03em;font-size:15px}
+.ladder li.gone{text-decoration:line-through;opacity:.35}
+@media(max-width:760px){.board{grid-template-columns:minmax(0,1fr)}.boxes{grid-template-columns:repeat(3,minmax(0,1fr))}.ladder{flex-direction:row;flex-wrap:wrap}.ladder li{font-size:13px}}
+</style>
+
+<style>
+.setup{width:100%;display:flex;flex-direction:column;gap:22px;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.thumb{position:relative;border:0;padding:0;border-radius:12px;overflow:hidden;aspect-ratio:1;background:#ddd}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .tag{position:absolute;left:8px;bottom:8px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:800;text-transform:uppercase;color:var(--bone);background:var(--red)}
+.thumb .tag.slug{background:#3d5a2a}
+.drop{border:3px dashed rgba(122,46,40,.5);border-radius:14px;padding:22px;text-align:center}
+textarea{width:100%;min-height:220px;font:600 16px/1.4 'Inter Tight',Arial,sans-serif;padding:12px;border-radius:10px;border:2px solid rgba(122,46,40,.4);background:rgba(255,255,255,.5);color:var(--ink)}
+.edit{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px;align-items:start}
+.pick{position:relative;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}.pick img{width:100%;display:block;border-radius:10px;pointer-events:none}
+.live .cam{width:min(92vw,560px)}.live .scr{cursor:grab;touch-action:none}.live .scr:active{cursor:grabbing}.live .scr img{transition:none;pointer-events:none}
+.dot{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:4px solid var(--bone);box-shadow:0 0 0 3px var(--red);pointer-events:none}
+@media(max-width:760px){.edit{grid-template-columns:minmax(0,1fr)}}
+.vlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.vlist li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:10px;background:rgba(122,46,40,.1)}
+.btn.sm{min-height:40px;padding:6px 16px;font-size:14px;border-width:2px}
+video{width:min(94vw,1200px);max-height:70vh;background:#000;border-radius:12px}
+.crest{width:min(70vw,420px)}
+</style>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const stage = $('#stage');
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LADDER = ['1 finger','1 finger','1 finger','2 fingers','2 fingers','2 fingers','3 fingers','3 fingers','Finish your drink','Finish your drink','Shot','Dirty pint'];
+const DOUBLE = {'2 finger':'4 fingers','1/2 your drink':'Finish your drink','1 finger':'2 fingers','2 fingers':'4 fingers','3 fingers':'6 fingers','Finish your drink':'Finish your drink, then 2 fingers of the next','Shot':'Two shots','Dirty pint':'Two swigs of the dirty pint'};
+const LOSE = {'Dirty pint':'A swig of the dirty pint'};
+const OFFERS = ['Everyone takes 2 fingers now','Everyone takes 3 fingers now','Everyone does a shot now','Everyone takes a swig of the dirty pint now','Johnny finishes his drink now'];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pickOne = a => a[Math.floor(Math.random() * a.length)];
+
+let db = null, assets = null, remote = true;
+const BAKED = {"photos": [{"fx": 48, "fy": 53, "id": "9a371725b05c452217b5d819dc9c5104", "kind": "johnny", "z": 16, "file": "photos/photo-01.jpg"}, {"fx": 16, "fy": 52, "id": "033598ebd0bf2b71b923ebf5cd0ebcaa", "kind": "johnny", "z": 16, "file": "photos/photo-02.jpg"}, {"fx": 47, "fy": 58, "id": "ef9a93f8a0678907f8866ef24c2e2932", "kind": "johnny", "z": 16, "file": "photos/photo-03.jpg"}, {"fx": 80, "fy": 65, "id": "cbf704408d5e31c7fd04657462313eaa", "kind": "johnny", "z": 16, "file": "photos/photo-04.jpg"}, {"fx": 50, "fy": 50, "id": "3aa8afbaf9830199e495a124dd232e00", "kind": "johnny", "z": 4, "file": "photos/photo-05.jpg"}, {"fx": 50, "fy": 30, "id": "7ca4eccd44d42d45da4c724dca931c26", "kind": "johnny", "z": 8, "file": "photos/photo-06.jpg"}, {"fx": 53, "fy": 8, "id": "c073740dedd1573e4aaf9a42ae243ffe", "kind": "johnny", "z": 32, "file": "photos/photo-07.jpg"}, {"fx": 28, "fy": 12, "id": "1b42484bca511024fc307e58a28cbffa", "kind": "johnny", "z": 8, "file": "photos/photo-08.jpg"}, {"fx": 31, "fy": 49, "id": "6a1c5e6fa29811822564d357108fcb0f", "kind": "johnny", "z": 16, "file": "photos/photo-09.jpg"}, {"fx": 50, "fy": 50, "id": "b5bafe63900f60a2466f6c72b069008a", "kind": "johnny", "z": 4, "file": "photos/photo-10.jpg"}, {"fx": 50, "fy": 50, "id": "fd8245d4b81d16e346c6d72c65167dd1", "kind": "johnny", "z": 4, "file": "photos/photo-11.jpg"}, {"fx": 50, "fy": 50, "id": "717a88a1d2ba27feab21efa7e21b4928", "kind": "johnny", "z": 4, "file": "photos/photo-12.jpg"}, {"fx": 50, "fy": 50, "id": "eab57de05fa1044e9873aa805e58524b", "kind": "johnny", "z": 4, "file": "photos/photo-13.jpg"}, {"fx": 50, "fy": 50, "id": "42f53cbe0f496a4cf05003d3ef75c503", "kind": "johnny", "z": 4, "file": "photos/photo-14.jpg"}, {"fx": 63.3, "fy": 54.3, "id": "6a2b5b771d2b31e365cfd0cc9a551002", "kind": "johnny", "z": 32, "file": "photos/photo-15.jpg"}, {"fx": 48, "fy": 65, "id": "15ed7b7850ef5d609b23f4571fa1202c", "kind": "slug", "z": 16, "file": "photos/photo-16.jpg"}, {"fx": 24, "fy": 34, "id": "c7131de732d5de5d3dfb1cdcc565b366", "kind": "slug", "z": 16, "file": "photos/photo-17.jpg"}, {"fx": 50, "fy": 50, "id": "35bdbc3be3f5e4cb9c015c4e765d2316", "kind": "slug", "z": 4, "file": "photos/photo-18.jpg"}, {"fx": 43, "fy": 32, "id": "2898a2d14d273a13432316ebe4ca0cc4", "kind": "slug", "z": 8, "file": "photos/photo-19.jpg"}, {"fx": 39, "fy": 53, "id": "5a20a56175c9f445f0080f128eef9902", "kind": "slug", "z": 8, "file": "photos/photo-20.jpg"}], "forfeits": ["2 finger", "2 finger", "2 finger", "3 fingers", "3 fingers", "Shot", "1/2 your drink", "1/2 your drink", "Finish your drink", "Finish your drink", "Shot", "Dirty pint"], "videos": []};
+let setup = { photos: [], forfeits: LADDER.slice(), videos: [] };
+let g = null;           // the game in play
+let editing = null;     // photo being tagged in setup
+let videos = [], vi = 0;
+
+const store = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+                set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const night = on => document.body.classList.toggle('night', !!on);
+const status = (a, b = '') => { $('#status').textContent = a; $('#mine').textContent = b; };
+const photo = id => setup.photos.find(p => p.id === id);
+const src = p => p.url || p.file || '';
+
+function camera(p, zoomed, small){
+  if (!p) return `<div class="cam"><div class="scr"><div class="blank cap">Add photos in set-up</div></div><img class="frame" src="img/camera-frame.png" alt="Silver digital camera"></div>`;
+  const z = zoomed ? (p.z || 4) : 1;
+  return `<div class="cam${small ? ' small' : ''}"><div class="scr"><img id="shot" src="${esc(src(p))}" alt="${zoomed ? 'A tight crop of the mystery photo' : 'The full mystery photo'}" style="transform-origin:${p.fx}% ${p.fy}%;transform:scale(${z})"></div><img class="frame" src="img/camera-frame.png" alt="Silver digital camera"></div>`;
+}
+
+/* ---------- saving the set-up, in this browser ---------- */
+let idb = null;
+const openIdb = () => new Promise(res => { try { const r = indexedDB.open('slug-or-a-slug', 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore('kv'); r.result.createObjectStore('blobs'); };
+  r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch { res(null); } });
+const idbDo = (st, mode, fn) => new Promise(res => { if (!idb) return res(null); try { const t = idb.transaction(st, mode); const r = fn(t.objectStore(st)); t.oncomplete = () => res(r && r.result); t.onerror = () => res(null); } catch { res(null); } });
+const putBlob = (id, blob) => idbDo('blobs', 'readwrite', o => o.put(blob, id));
+const getBlob = id => idbDo('blobs', 'readonly', o => o.get(id));
+async function save(){
+  const plain = { photos: setup.photos.map(({url, ...p}) => p), forfeits: setup.forfeits, videos: (setup.videos || []).map(({url, ...v}) => v) };
+  await idbDo('kv', 'readwrite', o => o.put(plain, 'setup'));
+}
+async function restore(d){
+  const out = { photos: [], forfeits: (d.forfeits || LADDER).slice(), videos: [] };
+  for (const p of d.photos || []) { const q = { ...p }; if (!q.file) { const b = await getBlob(q.id); if (!b) continue; q.url = URL.createObjectURL(b); } out.photos.push(q); }
+  for (const v of d.videos || []) { const q = { ...v }; if (!q.file) { const b = await getBlob(q.id); if (!b) continue; q.url = URL.createObjectURL(b); } out.videos.push(q); }
+  return out;
+}
+
+/* ---------- screens ---------- */
+function home(){
+  night(false); status('Slug or a slug?', '11.12.26');
+  const ready = setup.photos.length >= 3;
+  const nJ = setup.photos.filter(p => p.kind === 'johnny').length;
+  stage.innerHTML = `
+    <h1 class="bl hero">Slug</h1>
+    ${camera(setup.photos.find(p => p.kind === 'johnny') || setup.photos[0], false)}
+    <p class="bl hero">or a slug?</p>
+    <p class="cap sub">A tight crop goes up. Stand for Slug, sit for a slug.</p>
+    <div class="row">
+      <button class="btn solid" id="go" ${ready ? '' : 'disabled'}>New game</button>
+      <button class="btn" id="setup">Set up photos and forfeits</button>
+      ${ready && store.get('slug-game') && store.get('slug-game').mine ? '<button class="btn" id="resume">Carry on the last game</button>' : ''}
+    </div>
+    <p class="note">${ready ? `${setup.photos.length} photos ready (${nJ} of Johnny, ${setup.photos.length - nJ} slugs), so ${Math.min(setup.photos.length, 20)} boxes.` : 'Add at least 3 photos in set-up to play. One photo per box: 12 photos makes the full 12-box game.'}
+    </p>`;
+  $('#go').onclick = newGame; $('#setup').onclick = setupScreen;
+  if ($('#resume')) $('#resume').onclick = () => { g = store.get('slug-game'); board(); };
+}
+
+function setupScreen(){
+  night(false); status('Set-up', 'Only you see this');
+  if (editing) return editScreen();
+  stage.innerHTML = `<div class="setup">
+    <h1 class="bl" style="font-size:clamp(56px,8vw,110px)">Set-up</h1>
+    <label class="drop"><p class="cap sub">Add photos</p><p class="note">Pick lots at once. Tap a photo after to tag it Johnny or slug and choose the bit to zoom in on.</p>
+      <input type="file" id="files" accept="image/*" multiple style="margin-top:12px"></label>
+    <p class="note" id="up"></p>
+    <div class="grid">${setup.photos.map((p, i) => `<button class="thumb" data-i="${i}" aria-label="Edit photo ${i + 1}"><img src="${esc(src(p))}" alt=""><span class="tag ${p.kind}">${p.kind === 'johnny' ? 'Johnny' : 'A slug'}</span></button>`).join('')}</div>
+    <h2 class="cap sub">Videos for the end</h2>
+    <p class="note">They play in this order after the final round, before Johnny’s box opens. They’re kept in this browser on this laptop.</p>
+    <label class="drop"><p class="cap sub">Add videos</p><input type="file" id="vfiles" accept="video/*" multiple style="margin-top:12px"></label>
+    <p class="note" id="vup"></p>
+    <ol class="vlist">${(setup.videos || []).map((v, i, a) => `<li><span class="cap">${i + 1}. ${esc(v.name || 'Video ' + (i + 1))}</span>
+      <span class="row" style="justify-content:flex-end"><button class="btn sm" data-vu="${i}" ${i ? '' : 'disabled'}>Up</button><button class="btn sm" data-vd="${i}" ${i < a.length - 1 ? '' : 'disabled'}>Down</button><button class="btn sm" data-vx="${i}">Remove</button></span></li>`).join('')}</ol>
+    <h2 class="cap sub">Forfeits in the boxes</h2>
+    <p class="note">One per line. They are shuffled into the boxes at the start of each game, so nobody knows where they are.</p>
+    <textarea id="ladder">${esc(setup.forfeits.join('\n'))}</textarea>
+    <div class="row" style="justify-content:flex-start"><button class="btn solid" id="done">Save and go back</button><button class="btn" id="reset">Reset forfeits</button><button class="btn" id="orig">Undo all set-up changes</button></div>
+  </div>`;
+  $('#files').onchange = e => addPhotos([...e.target.files]);
+  $('#vfiles').onchange = e => addVideos([...e.target.files]);
+  const V = setup.videos;
+  stage.querySelectorAll('[data-vu]').forEach(b => b.onclick = () => { readLadder(); const i = +b.dataset.vu; [V[i - 1], V[i]] = [V[i], V[i - 1]]; save(); setupScreen(); });
+  stage.querySelectorAll('[data-vd]').forEach(b => b.onclick = () => { readLadder(); const i = +b.dataset.vd; [V[i + 1], V[i]] = [V[i], V[i + 1]]; save(); setupScreen(); });
+  stage.querySelectorAll('[data-vx]').forEach(b => b.onclick = () => { readLadder(); V.splice(+b.dataset.vx, 1); save(); setupScreen(); });
+  stage.querySelectorAll('.thumb').forEach(b => b.onclick = () => { editing = setup.photos[+b.dataset.i]; editScreen(); });
+  $('#done').onclick = () => { readLadder(); save(); home(); };
+  $('#reset').onclick = () => { $('#ladder').value = LADDER.join('\n'); };
+  $('#orig').onclick = async () => { if (!$('#orig').dataset.sure) { $('#orig').dataset.sure = 1; $('#orig').textContent = 'Tap again to undo everything'; return; } setup = await restore(BAKED); await save(); setupScreen(); };
+}
+function readLadder(){
+  const t = $('#ladder'); if (!t) return;
+  const list = t.value.split('\n').map(s => s.trim()).filter(Boolean);
+  setup.forfeits = list.length ? list : LADDER.slice();
+}
+
+function editScreen(){
+  const p = editing;
+  stage.innerHTML = `<div class="setup"><div class="edit">
+    <div><div class="pick" id="pick"><img src="${esc(src(p))}" alt="Photo being tagged" draggable="false"><span class="dot" id="dot" style="left:${p.fx}%;top:${p.fy}%"></span></div>
+    <p class="note">Drag on the photo, or drag inside the camera, to move the crop. The camera shows exactly what the room will see.</p></div>
+    <div style="display:flex;flex-direction:column;gap:18px;align-items:flex-start">
+      <p class="cap sub">Who is it?</p>
+      <div class="row" id="kinds" style="justify-content:flex-start"><button class="btn ${p.kind === 'johnny' ? 'solid' : ''}" data-k="johnny">Johnny</button><button class="btn ${p.kind === 'slug' ? 'solid' : ''}" data-k="slug">A slug</button></div>
+      <p class="cap sub">Zoom</p>
+      <div class="row" id="zooms" style="justify-content:flex-start">${[3, 4, 6, 8, 16, 32].map(z => `<button class="btn ${p.z === z ? 'solid' : ''}" data-z="${z}">${z}×</button>`).join('')}</div>
+      <div class="live" id="live">${camera(p, true)}</div>
+      <div class="row"><button class="btn solid" id="ok">Done</button><button class="btn" id="del">Remove photo</button></div>
+    </div></div></div>`;
+  const shot = $('#shot'), dot = $('#dot');
+  const clamp = v => Math.round(Math.max(0, Math.min(100, v)) * 10) / 10;
+  const draw = () => { dot.style.left = p.fx + '%'; dot.style.top = p.fy + '%'; shot.style.transformOrigin = `${p.fx}% ${p.fy}%`; shot.style.transform = `scale(${p.z || 4})`; };
+  let timer; const later = () => { clearTimeout(timer); timer = setTimeout(save, 400); };
+  // drag on the photo: the dot follows the pointer
+  const pick = $('#pick');
+  const at = e => { const r = pick.getBoundingClientRect(); p.fx = clamp((e.clientX - r.left) / r.width * 100); p.fy = clamp((e.clientY - r.top) / r.height * 100); draw(); };
+  pick.onpointerdown = e => { pick.setPointerCapture(e.pointerId); at(e); };
+  pick.onpointermove = e => { if (pick.hasPointerCapture(e.pointerId)) at(e); };
+  pick.onpointerup = e => { at(e); later(); };
+  // drag inside the camera: pan the crop like moving a photo under a lens
+  const scr = $('#live .scr'); let last = null;
+  scr.onpointerdown = e => { scr.setPointerCapture(e.pointerId); last = [e.clientX, e.clientY]; };
+  scr.onpointermove = e => { if (!last || !scr.hasPointerCapture(e.pointerId)) return;
+    const r = scr.getBoundingClientRect(), z = p.z || 4;
+    p.fx = clamp(p.fx - (e.clientX - last[0]) / r.width * 100 / z); p.fy = clamp(p.fy - (e.clientY - last[1]) / r.height * 100 / z);
+    last = [e.clientX, e.clientY]; draw(); };
+  scr.onpointerup = () => { last = null; later(); };
+  stage.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { p.kind = b.dataset.k; stage.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('solid', x === b)); later(); });
+  stage.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { p.z = +b.dataset.z; stage.querySelectorAll('[data-z]').forEach(x => x.classList.toggle('solid', x === b)); draw(); later(); });
+  $('#ok').onclick = () => { clearTimeout(timer); save(); editing = null; setupScreen(); };
+  $('#del').onclick = () => { clearTimeout(timer); setup.photos = setup.photos.filter(x => x !== p); editing = null; save(); setupScreen(); };
+}
+
+async function shrink(file){
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', .86));
+}
+async function addPhotos(files){
+  readLadder();
+  const up = $('#up'); let n = 0;
+  for (const f of files) {
+    up.textContent = `Adding ${++n} of ${files.length}…`;
+    try {
+      const blob = await shrink(f);
+      let item;
+      item = { id: 'local-' + Date.now().toString(36) + Math.random().toString(36).slice(2), url: URL.createObjectURL(blob) };
+      await putBlob(item.id, blob);
+      setup.photos.push({ ...item, kind: 'johnny', fx: 50, fy: 50, z: 4 });
+    } catch (e) { up.textContent = `Couldn't add ${f.name}.`; }
+  }
+  await save(); setupScreen();
+  if ($('#up')) $('#up').textContent = `${files.length} added. Now tap each one to tag it.`;
+}
+
+async function addVideos(files){
+  readLadder();
+  setup.videos = setup.videos || [];
+  const up = $('#vup'); let n = 0, bad = [];
+  for (const f of files) {
+    up.textContent = `Adding video ${++n} of ${files.length}… keep this page open.`;
+    try {
+      const id = 'local-' + Date.now().toString(36) + Math.random().toString(36).slice(2);
+      await putBlob(id, f); setup.videos.push({ id, url: URL.createObjectURL(f), name: f.name });
+    } catch (e) { bad.push(f.name); }
+  }
+  await save(); setupScreen();
+  if ($('#vup')) $('#vup').textContent = bad.length ? `Couldn’t add: ${bad.join(', ')}. ` : `${files.length} video${files.length > 1 ? 's' : ''} added.`;
+}
+
+/* ---------- the game ---------- */
+function newGame(){
+  videos = []; vi = 0;
+  const usable = setup.photos.filter(p => src(p));
+  const n = Math.min(usable.length, 20);
+  let pool = shuffle(setup.forfeits); while (pool.length < n) pool = pool.concat(shuffle(setup.forfeits));
+  const forfeits = shuffle(pool.slice(0, n));
+  const R = n - 1;
+  g = { boxes: forfeits.map((f, i) => ({ n: i + 1, f, open: false, dodged: false })), mine: null,
+        order: shuffle(usable.map(p => p.id)), pi: 0, round: 0, R, offers: [Math.floor((R + 1) / 3), Math.floor(2 * (R + 1) / 3)].filter(x => x > 0 && x < R), cur: null, call: null };
+  store.set('slug-game', g);
+  pickOwn();
+}
+const shut = () => g.boxes.filter(b => !b.open && b.n !== g.mine);
+const head = () => status(`Round ${Math.min(g.round + 1, g.R)} of ${g.R}`, g.mine ? `Johnny’s box: ${g.mine}` : '');
+
+function boardHTML(title, hint){
+  return `<h1 class="bl" style="font-size:clamp(48px,7vw,96px)">${title}</h1><p class="cap bet">${hint}</p>
+  <div class="board"><div class="boxes">${g.boxes.map(b => {
+    if (b.open) return `<button class="box open" disabled><span class="n">${b.n}</span><small>${esc(b.f)}</small></button>`;
+    if (b.n === g.mine) return `<button class="box mine" disabled><span class="n">${b.n}</span><small>Johnny’s</small></button>`;
+    return `<button class="box" data-n="${b.n}" aria-label="Box ${b.n}"><span class="n">${b.n}</span></button>`;
+  }).join('')}</div>
+  <ul class="ladder" aria-label="Forfeits still in play">${g.boxes.map(b => b.f).sort((a, b) => LADDER.indexOf(a) - LADDER.indexOf(b)).map((f, i, all) => {
+    const gone = g.boxes.filter(b => b.open && b.f === f).length; const seen = all.slice(0, i).filter(x => x === f).length;
+    return `<li class="${seen < gone ? 'gone' : ''}">${esc(f)}</li>`; }).join('')}</ul></div>`;
+}
+
+function pickOwn(){
+  night(false); status('Johnny, pick your box', 'It stays shut until the very end');
+  stage.innerHTML = boardHTML('Pick your box', 'Johnny keeps this one. Nobody knows what’s inside, not even the host.');
+  stage.querySelectorAll('.box[data-n]').forEach(b => b.onclick = () => { g.mine = +b.dataset.n; store.set('slug-game', g); board(); });
+}
+
+function board(){
+  night(false); head();
+  if (!shut().length) return finalCrop();
+  stage.innerHTML = boardHTML('Pick a box', 'Johnny picks the box for this round. Whatever’s inside is the stakes.');
+  stage.querySelectorAll('.box[data-n]').forEach(b => b.onclick = () => { g.cur = +b.dataset.n; g.call = null; store.set('slug-game', g); crop(); });
+}
+
+function crop(final){
+  const p = photo(g.order[g.pi]);
+  night(false); final ? status('The final round', `Johnny’s box: ${g.mine}`) : head();
+  stage.innerHTML = `<h1 class="bl" style="font-size:clamp(44px,6vw,84px)">${final ? 'The final' : 'Box ' + g.cur}</h1>
+    ${camera(p, true)}
+    <p class="cap bet">Everyone: stand up for Slug, sit down for a slug.</p>
+    <div class="row"><button class="btn ${g.call === 'johnny' ? 'solid' : ''}" data-c="johnny">Johnny says Slug</button><button class="btn ${g.call === 'slug' ? 'solid' : ''}" data-c="slug">Johnny says a slug</button></div>
+    <button class="btn solid" id="rev" ${g.call ? '' : 'disabled'}>Reveal</button>`;
+  stage.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { g.call = b.dataset.c; crop(final); });
+  $('#rev').onclick = () => reveal(final);
+}
+
+function reveal(final){
+  const p = photo(g.order[g.pi]);
+  const right = g.call === p.kind;
+  const box = final ? null : g.boxes.find(b => b.n === g.cur);
+  if (!final) { box.open = true; g.round++; }
+  g.pi++; store.set('slug-game', g);
+  night(true);
+  // beat one: the camera, large, zooming out to the full photo, waiting for a tap
+  stage.innerHTML = `<div class="rv1" id="rv1" role="button" tabindex="0" aria-label="Show the answer">${camera(p, true)}</div>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => { const s = $('#shot'); if (s) s.style.transform = 'scale(1)'; }));
+  const go = () => { document.removeEventListener('keydown', key); verdict(); };
+  const key = e => { if (['Enter', ' ', 'ArrowRight'].includes(e.key)) { e.preventDefault(); go(); } };
+  $('#rv1').onclick = go; document.addEventListener('keydown', key);
+
+  // beat two: answer, Johnny's verdict, punishment, next
+  function verdict(){
+    const pun = final ? 'One swig, pass the pint' : (right ? (DOUBLE[box.f] || box.f + ' ×2') : (LOSE[box.f] || box.f));
+    const who = final ? 'Final round losers, until it’s gone' : (right ? 'Everyone who got it wrong' : 'Johnny and everyone who got it wrong');
+    stage.innerHTML = `<div class="rv2">
+      <p class="bl rv-truth">${p.kind === 'johnny' ? 'Slug' : 'A slug'}</p>
+      <p class="cap rv-verdict">Johnny was ${right ? 'right' : 'wrong'}</p>
+      <div class="rv-pun"><p class="bl rv-forfeit">${esc(pun)}</p><p class="cap rv-who">${who}</p></div>
+      <button class="btn solid rv-next" id="next">${final ? 'Roll the videos' : 'Next'}</button>
+    </div>`;
+    $('#next').onclick = () => final ? videoScreen() : (g.offers.includes(g.round) && shut().length > 1 ? banker() : board());
+    $('#next').focus({ preventScroll: true });
+  }
+}
+
+function banker(){
+  night(true); status('The banker is calling', `Johnny’s box: ${g.mine}`);
+  const offer = pickOne(OFFERS);
+  stage.innerHTML = `<h1 class="bl hero" style="color:var(--hot)">The banker</h1>
+    <p class="cap stakes">The offer</p><p class="bl forfeit" style="color:var(--bone)">${esc(offer)}</p>
+    <p class="cap bet">Deal, and the next round is skipped. No deal, and you play on.</p>
+    <div class="row"><button class="btn solid" id="deal">Deal</button><button class="btn" id="no">No deal</button></div>`;
+  $('#deal').onclick = () => {
+    const b = pickOne(shut()); b.open = true; b.dodged = true; g.round++; store.set('slug-game', g);
+    stage.innerHTML = `<h1 class="bl hero" style="color:var(--hot)">Deal</h1><p class="cap stakes">Do the offer now. You skipped box ${b.n}, which held</p>
+      <p class="bl forfeit" style="color:var(--bone)">${esc(b.f)}</p><button class="btn solid" id="on">Back to the board</button>`;
+    $('#on').onclick = board;
+  };
+  $('#no').onclick = board;
+}
+
+function finalCrop(){ g.call = null; crop(true); }
+
+function videoScreen(){
+  night(true); status('Before we open Johnny’s box', `Box ${g.mine}`);
+  const savedV = (setup.videos || []).filter(v => src(v)).map(v => ({ name: v.name, url: src(v) }));
+  if (savedV.length && !videos.length) { videos = savedV; vi = 0; }
+  stage.innerHTML = `<h1 class="bl" style="font-size:clamp(48px,7vw,96px);color:var(--hot)">The videos</h1>
+    ${videos.length ? '' : `<label class="btn" style="display:inline-flex;align-items:center">Choose the videos<input type="file" id="vids" accept="video/*" multiple hidden></label>`}
+    <div id="player"></div>
+    <button class="btn solid" id="open">Open Johnny’s box</button>`;
+  if ($('#vids')) $('#vids').onchange = e => { videos = [...e.target.files].map(f => ({ name: f.name, url: URL.createObjectURL(f) })); vi = 0; play(); };
+  $('#open').onclick = openMine;
+  if (videos.length) play();
+}
+function play(){
+  const v = videos[vi], el = $('#player'); if (!el || !v) return;
+  el.innerHTML = `<video id="vid" src="${esc(v.url)}" controls autoplay playsinline></video>
+    <p class="note">${vi + 1} of ${videos.length}: ${esc(v.name)}</p>
+    <div class="row"><button class="btn" id="prev" ${vi ? '' : 'disabled'}>Previous</button><button class="btn" id="nextv" ${vi < videos.length - 1 ? '' : 'disabled'}>Next video</button></div>`;
+  $('#vid').onended = () => { if (vi < videos.length - 1) { vi++; play(); } };
+  $('#prev').onclick = () => { vi--; play(); }; $('#nextv').onclick = () => { vi++; play(); };
+}
+
+function openMine(){
+  const b = g.boxes.find(x => x.n === g.mine); b.open = true; store.set('slug-game', null);
+  night(true); status('Johnny’s box', `Box ${g.mine}`);
+  stage.innerHTML = `<p class="cap stakes">Box ${b.n} held</p><p class="bl truth" style="color:var(--hot)">${esc(b.f)}</p>
+    <div class="verdict"><p class="cap stakes">Johnny, it’s yours.</p>
+    <img class="crest" src="img/crest.png" alt="Two cherubs holding a torch" style="filter:invert(.9)">
+    <p class="cap sub">To Slug and Lou x</p><button class="btn solid" id="again">Back to the start</button></div>`;
+  $('#again').onclick = home;
+}
+
+/* ---------- start-up ---------- */
+setup = { photos: BAKED.photos.map(p => ({ ...p })), forfeits: BAKED.forfeits.slice(), videos: [] };
+home();
+(async () => {
+  idb = await openIdb();
+  const d = await idbDo('kv', 'readonly', o => o.get('setup'));
+  if (d && Array.isArray(d.photos)) { setup = await restore(d); if (!g && !editing && stage.querySelector('#go')) home(); }
+})();
+}
+</script>
+</body>
+</html>
