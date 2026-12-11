@@ -62,6 +62,7 @@ input[type=range]{width:100%;accent-color:var(--hot);height:28px}
   <h2 class="bl">Settings</h2>
   <label class="fld"><span>YouTube key</span><input class="f" id="key" type="password" placeholder="Paste the API key once" autocomplete="off"><small class="note">Saved in this browser only. Without it, paste YouTube links instead of searching.</small></label>
   <label class="fld"><span>Microphone</span><select class="f" id="dev"><option>Turn the mics on first</option></select></label>
+  <label class="fld"><span>Speaker bleed</span><select class="f" id="guard"><option value="1">Cut the speaker sound from the mics (best for clip-on mics)</option><option value="0">Off: raw mic sound</option></select></label>
   <label class="fld"><span>Mic volume</span><span class="sl"><input type="range" id="vol" min="0" max="200" value="90"><output id="volo">90%</output></span></label>
   <label class="fld"><span>Echo</span><span class="sl"><input type="range" id="echo" min="0" max="100" value="0"><output id="echoo">0%</output></span></label>
   <label class="fld"><span>Big room</span><span class="sl"><input type="range" id="verb" min="0" max="100" value="10"><output id="verbo">10%</output></span></label>
@@ -685,9 +686,12 @@ function meterLoop(){ const a = nodes.meter, d = new Float32Array(a.fftSize);
     const db = 20 * Math.log10(Math.sqrt(s2 / d.length) + 1e-6), lv = muted ? 0 : Math.max(0, Math.min(1, (db + 60) / 54)); $('#lvl').style.width = lv * 100 + '%';
     window.__lvl = { v: lv, at: Date.now() }; if (!tick.sent || Date.now() - tick.sent > 200) { tick.sent = Date.now(); send({ t: 'lvl', v: lv }); } raf = requestAnimationFrame(tick); };
   cancelAnimationFrame(raf); tick(); }
+const guardOn = () => store.get('guard', '1') === '1';
+$('#guard').value = store.get('guard', '1');
+$('#guard').onchange = () => { store.set('guard', $('#guard').value); if (stream) openMic($('#dev').value).catch(() => {}); };
 async function openMic(deviceId){
   if (stream) stream.getTracks().forEach(t => t.stop());
-  stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: deviceId ? { exact: deviceId } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: deviceId ? { exact: deviceId } : undefined, echoCancellation: guardOn(), noiseSuppression: guardOn(), autoGainControl: false } }); // the guard stops the mics re-amplifying the speaker
   if (!ctx) ctx = new AudioContext({ latencyHint: 'interactive' }); await ctx.resume();
   if (src) src.disconnect(); src = ctx.createMediaStreamSource(stream);
   if (!nodes) build(); else src.connect(nodes.input);
