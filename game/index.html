@@ -30,56 +30,57 @@ body.night .btn{border-color:var(--bone);color:var(--bone)}body.night .btn.solid
 <body>
 
 <style>
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px max(4vw,16px);font-size:15px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px max(4vw,16px);font-size:15px}
 .top .cap{font-size:15px}
-.stage{max-width:1240px;margin:0 auto;padding:8px max(4vw,16px) 48px;display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center}
-.hero{font-size:clamp(64px,11vw,150px)}
-.sub{font-size:clamp(20px,2.4vw,28px)}
+.stage{max-width:1240px;margin:0 auto;padding:4px max(4vw,16px) 12px;display:flex;flex-direction:column;align-items:center;gap:clamp(8px,2vh,22px);text-align:center}
+.hero{font-size:clamp(56px,min(11vw,14.5vh),150px)}
+.sub{font-size:clamp(20px,min(2.4vw,3.7vh),28px)}
 .note{font-size:15px;font-weight:600;max-width:60ch;opacity:.85}
-.oval{display:inline-flex;align-items:center;justify-content:center;padding:14px 34px;border:3px solid currentColor;border-radius:50%;font-weight:800;font-size:clamp(22px,3vw,34px);letter-spacing:-.04em}
+.oval{display:inline-flex;align-items:center;justify-content:center;padding:14px 34px;border:3px solid currentColor;border-radius:50%;font-weight:800;font-size:clamp(22px,min(3vw,4.7vh),34px);letter-spacing:-.04em}
 </style>
 <header class="top"><p class="cap" id="status">Slug or a slug?</p><p class="cap" id="mine"></p></header>
 <main class="stage" id="stage" aria-live="polite"></main>
 
 <style>
-.cam{position:relative;width:min(92vw,760px);aspect-ratio:1243/888}
-.cam.small{width:min(80vw,460px)}
+.cam{position:relative;width:min(92vw,760px,56vh);aspect-ratio:1243/888}
+.hero + .cam{width:min(92vw,760px,46vh)}
+.cam.small{width:min(80vw,460px,46vh)}
 .cam .scr{position:absolute;left:16.73%;top:23.09%;width:47.39%;height:52.03%;overflow:hidden;background:#222}
 .cam .scr img{width:100%;height:100%;object-fit:cover;display:block;transition:transform 1.6s cubic-bezier(.2,.7,.1,1)}
 .cam .frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.cam .blank{position:absolute;inset:0;display:grid;place-items:center;color:var(--bone);font-size:clamp(14px,2vw,20px)}
+.cam .blank{position:absolute;inset:0;display:grid;place-items:center;color:var(--bone);font-size:clamp(14px,min(2vw,3.1vh),20px)}
 .rv1{min-height:calc(100vh - 110px);margin-bottom:-36px;justify-content:center;display:flex;flex-direction:column;align-items:center;gap:18px;cursor:pointer;outline:0}
 .rv1 .cam{width:min(98vw,calc((100vh - 96px) * 1.4))}
 .hint{font-size:16px;opacity:0;animation:fadein .6s ease-out 1.8s forwards}
 @keyframes fadein{to{opacity:.6}}
 .rv2{min-height:calc(100vh - 150px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,2.4vh,26px)}
-.rv-truth{font-size:clamp(110px,19vw,260px);color:var(--hot);animation:rise .55s ease-out both}
-.rv-verdict{font-size:clamp(22px,2.6vw,32px);color:var(--bone);animation:rise .5s ease-out .35s both}
+.rv-truth{font-size:clamp(110px,min(19vw,29.4vh),260px);color:var(--hot);animation:rise .55s ease-out both}
+.rv-verdict{font-size:clamp(22px,min(2.6vw,4.0vh),32px);color:var(--bone);animation:rise .5s ease-out .35s both}
 .rv-pun{display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:clamp(10px,2vh,22px);animation:rise .5s ease-out .7s both}
-.rv-forfeit{font-size:clamp(52px,8vw,112px);color:var(--bone);text-wrap:balance;max-width:16ch}
-.rv-who{font-size:clamp(15px,1.6vw,19px);color:var(--bone);opacity:.7}
+.rv-forfeit{font-size:clamp(52px,min(8vw,12.4vh),112px);color:var(--bone);text-wrap:balance;max-width:16ch}
+.rv-who{font-size:clamp(15px,min(1.6vw,2.5vh),19px);color:var(--bone);opacity:.7}
 .rv-next{margin-top:clamp(8px,2vh,24px);animation:rise .5s ease-out 1s both}
-.truth{font-size:clamp(72px,11vw,150px);animation:rise .6s ease-out .9s both}
+.truth{font-size:clamp(72px,min(11vw,17.1vh),150px);animation:rise .6s ease-out .9s both}
 body.night .truth{color:var(--hot)}
 @keyframes rise{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
 .verdict{display:flex;flex-direction:column;gap:12px;align-items:center;animation:rise .6s ease-out 1.3s both}
-.forfeit{font-size:clamp(40px,6vw,84px)}
-.stakes{font-size:clamp(22px,3vw,34px)}
-.bet{font-size:clamp(20px,2.6vw,30px);max-width:24ch}
+.forfeit{font-size:clamp(40px,min(6vw,9.3vh),84px)}
+.stakes{font-size:clamp(22px,min(3vw,4.7vh),34px)}
+.bet{font-size:clamp(20px,min(2.6vw,4.0vh),30px);max-width:42ch}
 </style>
 
 <style>
-.board{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:28px;width:100%;align-items:start}
-.boxes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-.box{aspect-ratio:4/3;border:0;border-radius:14px;background:var(--red);color:var(--bone);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 6px 0 var(--ox);transition:transform .15s}
+.board{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px;width:100%;align-items:start}
+.boxes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,1.4vh,14px)}
+.box{aspect-ratio:auto;height:clamp(56px,calc((100vh - 250px) / 4),150px);border:0;border-radius:14px;background:var(--red);color:var(--bone);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 6px 0 var(--ox);transition:transform .15s}
 .box:hover:not(:disabled){transform:translateY(-3px)}
-.box .n{font-family:'Pirata One',Georgia,serif;font-size:clamp(34px,5vw,64px);line-height:.9}
+.box .n{font-family:'Pirata One',Georgia,serif;font-size:clamp(34px,min(5vw,7.8vh),64px);line-height:.9}
 .box small{font-size:13px;text-transform:uppercase;font-weight:800;letter-spacing:-.02em}
 .box.mine{background:var(--ox)}
 .box.open{background:transparent;color:var(--ox);box-shadow:none;border:3px dashed rgba(122,46,40,.45);cursor:default}
-.box.open .n{font-size:clamp(22px,3vw,34px);opacity:.5}
-.ladder{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;text-align:left}
-.ladder li{padding:8px 14px;border-radius:10px;background:rgba(122,46,40,.1);text-transform:uppercase;font-weight:800;letter-spacing:-.03em;font-size:15px}
+.box.open .n{font-size:clamp(22px,min(3vw,4.7vh),34px);opacity:.5}
+.ladder{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:left}
+.ladder li{padding:clamp(4px,.9vh,8px) 12px;border-radius:10px;background:rgba(122,46,40,.1);text-transform:uppercase;font-weight:800;letter-spacing:-.03em;font-size:14px}
 .ladder li.gone{text-decoration:line-through;opacity:.35}
 @media(max-width:760px){.board{grid-template-columns:minmax(0,1fr)}.boxes{grid-template-columns:repeat(3,minmax(0,1fr))}.ladder{flex-direction:row;flex-wrap:wrap}.ladder li{font-size:13px}}
 </style>
@@ -102,7 +103,7 @@ textarea{width:100%;min-height:220px;font:600 16px/1.4 'Inter Tight',Arial,sans-
 .vlist li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:10px;background:rgba(122,46,40,.1)}
 .btn.sm{min-height:40px;padding:6px 16px;font-size:14px;border-width:2px}
 video{width:min(94vw,1200px);max-height:70vh;background:#000;border-radius:12px}
-.crest{width:min(70vw,420px)}
+.crest{width:min(70vw,420px,36vh)}
 </style>
 
 <script>
@@ -181,7 +182,7 @@ function setupScreen(){
   night(false); status('Set-up', 'Only you see this');
   if (editing) return editScreen();
   stage.innerHTML = `<div class="setup">
-    <h1 class="bl" style="font-size:clamp(56px,8vw,110px)">Set-up</h1>
+    <h1 class="bl" style="font-size:clamp(56px,min(8vw,12.4vh),110px)">Set-up</h1>
     <label class="drop"><p class="cap sub">Add photos</p><p class="note">Pick lots at once. Tap a photo after to tag it Johnny or slug and choose the bit to zoom in on.</p>
       <input type="file" id="files" accept="image/*" multiple style="margin-top:12px"></label>
     <p class="note" id="up"></p>
@@ -307,7 +308,7 @@ const shut = () => g.boxes.filter(b => !b.open && b.n !== g.mine);
 const head = () => status(`Round ${Math.min(g.round + 1, g.R)} of ${g.R}`, g.mine ? `Johnny’s box: ${g.mine}` : '');
 
 function boardHTML(title, hint){
-  return `<h1 class="bl" style="font-size:clamp(48px,7vw,96px)">${title}</h1><p class="cap bet">${hint}</p>
+  return `<h1 class="bl" style="font-size:clamp(48px,min(7vw,10.8vh),96px)">${title}</h1><p class="cap bet">${hint}</p>
   <div class="board"><div class="boxes">${g.boxes.map(b => {
     if (b.open) return `<button class="box open" disabled><span class="n">${b.n}</span><small>${esc(b.f)}</small></button>`;
     if (b.n === g.mine) return `<button class="box mine" disabled><span class="n">${b.n}</span><small>Johnny’s</small></button>`;
@@ -334,7 +335,7 @@ function board(){
 function crop(final){
   const p = photo(g.order[g.pi]);
   night(false); final ? status('The final round', `Johnny’s box: ${g.mine}`) : head();
-  stage.innerHTML = `<h1 class="bl" style="font-size:clamp(44px,6vw,84px)">${final ? 'The final' : 'Box ' + g.cur}</h1>
+  stage.innerHTML = `<h1 class="bl" style="font-size:clamp(44px,min(6vw,9.3vh),84px)">${final ? 'The final' : 'Box ' + g.cur}</h1>
     ${camera(p, true)}
     <p class="cap bet">Everyone: stand up for Slug, sit down for a slug.</p>
     <div class="row"><button class="btn ${g.call === 'johnny' ? 'solid' : ''}" data-c="johnny">Johnny says Slug</button><button class="btn ${g.call === 'slug' ? 'solid' : ''}" data-c="slug">Johnny says a slug</button></div>
@@ -394,7 +395,7 @@ function videoScreen(){
   night(true); status('Before we open Johnny’s box', `Box ${g.mine}`);
   const savedV = (setup.videos || []).filter(v => src(v)).map(v => ({ name: v.name, url: src(v) }));
   if (savedV.length && !videos.length) { videos = savedV; vi = 0; }
-  stage.innerHTML = `<h1 class="bl" style="font-size:clamp(48px,7vw,96px);color:var(--hot)">The videos</h1>
+  stage.innerHTML = `<h1 class="bl" style="font-size:clamp(48px,min(7vw,10.8vh),96px);color:var(--hot)">The videos</h1>
     ${videos.length ? '' : `<label class="btn" style="display:inline-flex;align-items:center">Choose the videos<input type="file" id="vids" accept="video/*" multiple hidden></label>`}
     <div id="player"></div>
     <button class="btn solid" id="open">Open Johnny’s box</button>`;
