@@ -74,9 +74,13 @@ input::placeholder{color:var(--soft)}
 
 <script src="mqtt.min.js"></script>
 <script>
-// Live link between the phones. Everyone's state goes through two public
+// Live link between the phones. Everyone's state goes through three public
 // MQTT relays at once, so the game carries on if one of them drops.
-const RELAYS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+const RELAYS = [
+  ['wss://broker.hivemq.com:8884/mqtt'], ['wss://broker.emqx.io:8084/mqtt'],
+  // Standard web port, for networks that block the other two. Its public login is meant to be shared.
+  ['wss://public.cloud.shiftr.io:443/', {username: 'public', password: 'public'}]
+];
 const TOPIC = 'slug-tiebreak/k7q2m9x4/room';
 const link = (() => {
   const me = Math.random().toString(36).slice(2, 12), seen = new Map();
@@ -105,7 +109,7 @@ const link = (() => {
     const on = clients.some(c => c.connected);
     if (on !== up) { up = on; connFn && connFn(on); }
   };
-  const clients = RELAYS.map(url => mqtt.connect(url, {clientId: 'tb-' + me, keepalive: 20, reconnectPeriod: 1500, connectTimeout: 8000}));
+  const clients = RELAYS.map(([url, login]) => mqtt.connect(url, {...login, clientId: 'tb-' + me, keepalive: 20, reconnectPeriod: 700, connectTimeout: 8000}));
   const ready = new Promise(ok => {
     for (const c of clients) {
       c.on('connect', () => c.subscribe(TOPIC, () => { conn(); ok(); send(mine); }));
@@ -119,6 +123,15 @@ const link = (() => {
     if (Date.now() - last > 2000) send(mine);
     if (gone) tell();
   }, 1000);
+  // A phone that has been in another app often comes back with a dead connection
+  // that still looks alive, so drop it and connect afresh.
+  let hidAt = 0;
+  const wake = () => {
+    if (document.visibilityState === 'hidden') { hidAt = Date.now(); return; }
+    if (hidAt && Date.now() - hidAt > 4000) for (const c of clients) { if (c.connected) c.stream?.destroy(); else c.reconnect(); }
+    hidAt = 0;
+  };
+  document.addEventListener('visibilitychange', wake);
   addEventListener('pagehide', () => send(null));
   addEventListener('pageshow', e => { if (e.persisted) send(mine); });
   return ready.then(() => ({

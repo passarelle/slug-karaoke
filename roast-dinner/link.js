@@ -1,6 +1,10 @@
 // Live link between phones. Every message is encrypted with a key made from the
-// game code, then sent through two public relays, so one can drop without harm.
-const RELAYS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+// game code, then sent through three public relays, so any can drop without harm.
+const RELAYS = [
+  ['wss://broker.hivemq.com:8884/mqtt'], ['wss://broker.emqx.io:8084/mqtt'],
+  // Standard web port, for networks that block the other two. Its public login is meant to be shared.
+  ['wss://public.cloud.shiftr.io:443/', {username: 'public', password: 'public'}]
+];
 
 async function openLink(code, getMine, onChange) {
   const enc = new TextEncoder(), dec = new TextDecoder();
@@ -38,7 +42,7 @@ async function openLink(code, getMine, onChange) {
     if (s && (!old || !old.s || Date.now() - last > 2500)) send();
     onChange();
   }
-  const clients = RELAYS.map(url => mqtt.connect(url, {clientId: 'rd-' + me, keepalive: 20, reconnectPeriod: 1500, connectTimeout: 8000}));
+  const clients = RELAYS.map(([url, login]) => mqtt.connect(url, {...login, clientId: 'rd-' + me, keepalive: 20, reconnectPeriod: 700, connectTimeout: 8000}));
   for (const c of clients) {
     // The library wants its own byte type, so wrap publish once here.
     const pub = c.publish.bind(c);
@@ -57,6 +61,15 @@ async function openLink(code, getMine, onChange) {
     if (Date.now() - last > 2500) send();
     onChange();
   }, 1000);
+  // A phone that has been in another app often comes back with a dead connection
+  // that still looks alive, so drop it and connect afresh.
+  let hidAt = 0;
+  const wake = () => {
+    if (document.visibilityState === 'hidden') { hidAt = Date.now(); return; }
+    if (hidAt && Date.now() - hidAt > 4000) for (const c of clients) { if (c.connected) c.stream?.destroy(); else c.reconnect(); }
+    hidAt = 0;
+  };
+  document.addEventListener('visibilitychange', wake);
   const bye = () => send(null);
   const back = () => { if (document.visibilityState === 'visible') send(); };
   addEventListener('pagehide', bye);
@@ -67,6 +80,7 @@ async function openLink(code, getMine, onChange) {
     others: () => [...seen.values()].filter(v => v.s).map(v => v.s),
     close: async () => {
       await send(null); closed = true; clearInterval(beat);
+      document.removeEventListener('visibilitychange', wake);
       removeEventListener('pagehide', bye); removeEventListener('pageshow', back);
       document.removeEventListener('visibilitychange', back);
       for (const c of clients) c.end();
