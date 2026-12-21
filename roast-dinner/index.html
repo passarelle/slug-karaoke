@@ -355,7 +355,7 @@ const S = {
   reveal: () => `${topbar()}<h2>${question()}</h2><div class="res">${G.res.length ? G.res.map(r => `<div class="card ${r.pts && r.pts === G.res[0].pts ? 'win' : ''}"><p class="a">${esc(r.t)}</p>
       <div class="by">${who(r.k)}<strong>${r.pts ? '+' + r.pts : '0'}</strong></div>${r.by.length ? `<p class="small">Picked by ${r.by.map(k => esc(nameOf(k))).join(', ')}</p>` : ''}</div>`).join('') : '<div class="card"><p class="a">Nobody answered. Shameful.</p></div>'}</div>
     ${host() ? `<button class="go" data-do="next">${G.round >= G.total || !G.qs.length ? 'See the final scores' : 'Next question'}</button>` : `<p>${esc(hostName())} moves us on.</p>`}
-    <div class="card"><h3>Scores</h3>${scores()}</div>`,
+    <div class="card"><h3>Scores</h3>${scores()}</div>${myPic ? '' : photo()}<p id="note"></p>`,
   end: () => { const top = Math.max(...G.players.map(p => p.score)), w = G.players.filter(p => p.score === top).map(p => esc(p.name));
     return `<div class="who">${G.players.filter(p => p.score === top).map(p => face(p, 'big')).join('')}</div><h1>${w.join(' and ')} ${w.length > 1 ? 'win' : 'wins'}</h1><p>${pts(top)} for being the most savage at the table.</p>
     <div class="card">${scores()}</div>
@@ -384,7 +384,7 @@ function draw(force) {
   }
   const put = (id, t) => { const e = $(id); if (e && e.textContent !== t) e.textContent = t; };
   if (s === 'find') put('note', !link || Date.now() - joinedAt < 9000 ? 'One moment.' : !link.live() ? 'Can’t connect. Check your signal, or switch between Wi-Fi and mobile data. Still trying.' : 'Getting the table ready.');
-  else if (s === 'home') put('note', note);
+  else if (s === 'home' || s === 'reveal') put('note', note);
   if (s === 'lobby') {
     const h = G.players.map(p => `<li>${face(p)}${esc(p.name)}</li>`).join('');
     if ($('people').dataset.h !== h) { $('people').innerHTML = h; $('people').dataset.h = h; }
