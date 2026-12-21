@@ -85,12 +85,12 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.floor(Math.random() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const store = (box, k, v) => { try { if (v === undefined) return JSON.parse(box().getItem('roast-' + k)); box().setItem('roast-' + k, JSON.stringify(v)); } catch { return null; } };
 const tab = () => sessionStorage, keep = () => localStorage;
-const VER = 3, MAX = 16, WAIT = {write: 0, vote: 45};
+const VER = 5, MAX = 16, WAIT = {vote: 20};
 
 // ---- this phone ----
 let me = Object.assign({pid: rid(), code: '', name: '', a: null, v: null, draft: ''}, store(tab, 'me'));
 let G = store(tab, 'game');          // the shared game, owned by the host
-let link = null, joinedAt = 0, note = '', editing = false, resumed = false;
+let link = null, joinedAt = 0, note = '', editing = false, removing = false, resumed = false;
 let mineQs = store(keep, 'questions') || [];
 let myPic = store(keep, 'pic');      // {id, d}: d is a small JPEG
 const pics = new Map(), asked = {}, sent = {};
@@ -133,7 +133,7 @@ function create() {
 // e is the seniority of a copy of the game. A stand-in table opened by a guest is 0,
 // so it gives way as soon as the real one is heard from.
 function setTable(e) {
-  G = {ver: VER, n: 0, e, v: 1, host: me.pid, phase: 'lobby', players: [], round: 0, total: 10, timer: 90,
+  G = {ver: VER, n: 0, e, v: 1, host: me.pid, phase: 'lobby', players: [], round: 0, total: 10, timer: 45, kicked: [], paused: false,
     packs: ['cheeky', 'savage', 'whatif'], qs: [], rk: '', q: '', subj: null, got: {}, list: [], votes: {}, res: [], best: [], ends: 0};
   store(tab, 'game', G);
 }
@@ -172,13 +172,13 @@ function ask(swap) {
 function toVote() {
   G.list = mix(Object.keys(G.got)).map(k => ({k, t: G.got[k]}));
   if (G.list.length < 2) return toReveal();
-  G.phase = 'show'; G.n = 0; G.ends = 0; nextAt = Date.now() + 1200; push(); draw();
+  G.phase = 'show'; G.n = 0; G.ends = 0; nextAt = Date.now() + 500; push(); draw();
 }
 // Answers land one at a time, in the same order on every phone, then voting opens.
 let nextAt = 0;
 function showNext() {
   if (Date.now() < nextAt) return;
-  if (G.n < G.list.length) { nextAt = Date.now() + 2800 + G.list[G.n].t.length * 45; G.n++; push(); draw(); }
+  if (G.n < G.list.length) { nextAt = Date.now() + 1100 + G.list[G.n].t.length * 22; G.n++; push(); draw(); }
   else { G.phase = 'vote'; clock(WAIT.vote); push(); draw(); }
 }
 function toReveal() {
@@ -188,12 +188,20 @@ function toReveal() {
   }).sort((a, b) => b.pts - a.pts);
   for (const r of G.res) { const p = seat(r.k); if (p) p.score += r.pts; if (r.pts) G.best.push({q: G.q, s: G.subj ? nameOf(G.subj) : '', t: r.t, n: nameOf(r.k), pts: r.pts}); }
   G.best = G.best.sort((a, b) => b.pts - a.pts).slice(0, 5);
-  G.phase = 'reveal'; G.ends = 0; push(); draw();
+  G.phase = 'reveal'; G.paused = false; clock(Math.min(12, 5 + G.res.length)); push(); draw();
+}
+const last = () => G.round >= G.total || !G.qs.length;
+function onward() { if (last()) { G.phase = 'end'; G.ends = 0; push(); draw(); } else ask(); }
+function kick(k) {
+  const p = seat(k); if (!p || p.pid === me.pid) return;
+  if (!host()) { if (G.phase !== 'lobby') return; takeOver(1); }
+  G.kicked = [...(G.kicked || []), p.pid].slice(-30); G.players = G.players.filter(x => x !== p);
+  push(); draw(true);
 }
 const canVote = k => G.list.some(a => a.k !== k);
 function run() {
   let ch = false;
-  const here = [mine(), ...link.others()].filter(p => typeof p.pid === 'string' && p.name);
+  const here = [mine(), ...link.others()].filter(p => typeof p.pid === 'string' && p.name && !G.kicked?.includes(p.pid));
   for (const p of G.players) { const on = here.some(h => h.pid === p.pid); if (on !== p.on) { p.on = on; ch = true; } }
   for (const h of here) {
     const had = seatOf(h.pid), pic = okId(h.pic) ? h.pic : null;
@@ -214,8 +222,9 @@ function run() {
   }
   if (ch) push();
   if (G.phase === 'show') return showNext();
-  const on = G.players.filter(p => p.on), late = G.ends && Date.now() > G.ends + 1500;
+  const on = G.players.filter(p => p.on), late = G.ends && Date.now() > G.ends + 700;
   if (G.phase === 'write' && (late || (on.length > 1 && on.every(p => G.got[p.k])))) return toVote();
+  if (G.phase === 'reveal' && G.ends && Date.now() > G.ends && on.length > 1) return onward();
   if (G.phase === 'vote' && (late || on.every(p => p.k in G.votes || !canVote(p.k)))) return toReveal();
 }
 
@@ -253,6 +262,8 @@ const face = (p, c = '') => `<span class="av ${c}" ${p?.pic ? `data-pic="${esc(p
 const who = k => `<span class="who">${face(seat(k))}<strong>${esc(nameOf(k))}</strong></span>`;
 const photo = () => `<label class="photo"><span id="mypic">${face({name: me.name, pic: myPic?.id}, 'big')}</span><b id="phototxt">${myPic ? 'Change your photo' : 'Add your photo'}</b><input type="file" id="file" accept="image/*"></label>`;
 
+setInterval(() => { if (link && host() && G.phase === 'show') showNext(); }, 200);
+
 // ---- everyone: follow the newest game, and replace a host who vanishes ----
 let quiet = 0, gone = 0, tick = 0, deadline = 0, dkey = '';
 const newer = (a, b) => !b || a.e > b.e || (a.e === b.e && (a.v > b.v || (a.v === b.v && a.host > b.host)));
@@ -269,8 +280,9 @@ function changed() {
       G = {...g}; store(tab, 'game', G);
     }
   }
+  if (G?.kicked?.includes(me.pid)) { note = 'You’ve been removed from that game.'; leave(); return; }
   if (G) {
-    const k = G.phase + G.rk;
+    const k = G.phase + G.rk + !!G.paused;
     if (!host()) { if (k !== dkey) { dkey = k; deadline = G.left ? Date.now() + G.left : 0; } }
     else { dkey = k; deadline = G.ends; }
   }
@@ -315,8 +327,10 @@ const PLATE = `<svg class="plate" viewBox="0 0 400 230" role="img" aria-label="A
 const question = () => G.subj ? esc(G.q).replace(/\[name\]/gi, `<mark>${esc(nameOf(G.subj))}</mark>`) : esc(G.q);
 const opt = (type, name, v, txt, on) => `<label><input type="${type}" name="${name}" value="${v}" ${on ? 'checked' : ''}><span>${txt}</span></label>`;
 const victim = () => G.subj ? face(seat(G.subj), 'big') : '';
+const kickBtn = p => removing && p.pid !== me.pid && G.phase !== 'end' ? `<button class="text" data-do="kick" data-k="${esc(p.k)}" aria-label="Remove ${esc(p.name)}">Remove</button>` : '';
+const removeBtn = () => `<button class="text" data-do="removing">${removing ? 'Done removing' : 'Remove a player'}</button>`;
 const topbar = () => `<div class="top"><span>Question ${G.round} of ${G.total}</span><span class="time" id="time"></span></div>`;
-const scores = () => `<ol class="score">${[...G.players].sort((a, b) => b.score - a.score).map(p => `<li>${who(p.k)}<span>${p.score}</span></li>`).join('')}</ol>`;
+const scores = () => `<ol class="score">${[...G.players].sort((a, b) => b.score - a.score).map(p => `<li>${who(p.k)}<span>${kickBtn(p) || (p.on ? '' : '<span class="small">Away </span>') + p.score}</span></li>`).join('')}</ol>`;
 const pts = n => n + (n === 1 ? ' point' : ' points');
 
 const S = {
@@ -333,10 +347,10 @@ const S = {
   find: () => `<h1>Finding game ${esc(me.code)}</h1><p id="note" role="status"></p><button class="text" data-do="leave">Go back</button>`,
   lobby: () => `<div><p class="lab">Game code</p><p class="code">${esc(me.code)}</p></div>
     <button data-do="share" id="share">Send the link</button>
-    <div class="field"><h3>At the table</h3><ul class="people" id="people"></ul></div>
+    <div class="field"><h3>At the table</h3><ul class="people" id="people"></ul>${removeBtn()}</div>
     ${photo()}
     <div class="field"><span class="lab">Questions</span><div class="opts">${[5, 10, 15, 20].map(n => opt('radio', 'total', n, n, G.total === n)).join('')}</div></div>
-      <div class="field"><span class="lab">Time to answer</span><div class="opts">${[[60, '60 seconds'], [90, '90 seconds'], [0, 'No limit']].map(([n, t]) => opt('radio', 'timer', n, t, G.timer === n)).join('')}</div></div>
+      <div class="field"><span class="lab">Time to answer</span><div class="opts">${[[30, '30 seconds'], [45, '45 seconds'], [60, '60 seconds'], [0, 'No limit']].map(([n, t]) => opt('radio', 'timer', n, t, G.timer === n)).join('')}</div></div>
       <div class="field"><span class="lab">Question packs</span><div class="opts">${Object.entries(PACKS).map(([k, p]) => opt('checkbox', 'pack', k, p.label, G.packs.includes(k))).join('')}</div></div>
     <button data-do="edit" id="edit"></button>
     <button class="go" data-do="begin" id="begin">Start</button>
@@ -354,8 +368,8 @@ const S = {
     <p id="wait" role="status"></p>${hostBits()}`; },
   reveal: () => `${topbar()}<h2>${question()}</h2><div class="res">${G.res.length ? G.res.map(r => `<div class="card ${r.pts && r.pts === G.res[0].pts ? 'win' : ''}"><p class="a">${esc(r.t)}</p>
       <div class="by">${who(r.k)}<strong>${r.pts ? '+' + r.pts : '0'}</strong></div>${r.by.length ? `<p class="small">Picked by ${r.by.map(k => esc(nameOf(k))).join(', ')}</p>` : ''}</div>`).join('') : '<div class="card"><p class="a">Nobody answered. Shameful.</p></div>'}</div>
-    ${host() ? `<button class="go" data-do="next">${G.round >= G.total || !G.qs.length ? 'See the final scores' : 'Next question'}</button>` : `<p>${esc(hostName())} moves us on.</p>`}
-    <div class="card"><h3>Scores</h3>${scores()}</div>${myPic ? '' : photo()}<p id="note"></p>`,
+    ${host() ? `<button class="go" data-do="next" id="next"></button>${G.ends ? '<button class="text" data-do="pause">Hold on, pause here</button>' : ''}` : '<p id="next" role="status"></p>'}
+    <div class="card"><h3>Scores</h3>${scores()}${host() ? removeBtn() : ''}</div>${myPic ? '' : photo()}<p id="note"></p>`,
   end: () => { const top = Math.max(...G.players.map(p => p.score)), w = G.players.filter(p => p.score === top).map(p => esc(p.name));
     return `<div class="who">${G.players.filter(p => p.score === top).map(p => face(p, 'big')).join('')}</div><h1>${w.join(' and ')} ${w.length > 1 ? 'win' : 'wins'}</h1><p>${pts(top)} for being the most savage at the table.</p>
     <div class="card">${scores()}</div>
@@ -386,7 +400,7 @@ function draw(force) {
   if (s === 'find') put('note', !link || Date.now() - joinedAt < 9000 ? 'One moment.' : !link.live() ? 'Can’t connect. Check your signal, or switch between Wi-Fi and mobile data. Still trying.' : 'Getting the table ready.');
   else if (s === 'home' || s === 'reveal') put('note', note);
   if (s === 'lobby') {
-    const h = G.players.map(p => `<li>${face(p)}${esc(p.name)}</li>`).join('');
+    const h = G.players.map(p => `<li>${face(p)}${esc(p.name)}${kickBtn(p)}</li>`).join('');
     if ($('people').dataset.h !== h) { $('people').innerHTML = h; $('people').dataset.h = h; }
     put('edit', mineQs.length ? `Edit your questions (${mineQs.length})` : 'Add your own questions');
     $('begin').disabled = G.players.length < 3;
@@ -394,6 +408,10 @@ function draw(force) {
     put('note', note || (link.live() ? (G.players.length < 3 ? 'You need at least 3 people.' : 'Anyone can press start once you’re all here.') : 'Reconnecting…'));
   }
   if ($('time')) put('time', deadline && s !== 'reveal' ? String(Math.max(0, Math.ceil((deadline - Date.now()) / 1000))) : '');
+  if (s === 'reveal') {
+    const left = deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : 0, t = last() ? 'Final scores' : 'Next question';
+    put('next', host() ? t + (left ? ` (${left})` : '') : left ? `${t} in ${left}` : `Paused. ${hostName()} moves us on.`);
+  }
   if (s === 'vote' && G.phase === 'show') put('wait', '');
   else if (s === 'sent' || s === 'vote') {
     const w = G.players.filter(p => p.on && (s === 'sent' ? !G.got[p.k] : !(p.k in G.votes) && canVote(p.k))).map(p => p.pid === me.pid ? 'you' : p.name);
@@ -445,7 +463,10 @@ const DO = {
   begin: () => { note = ''; begin(); },
   swap: () => ask(true),
   skip: () => { if (G.phase === 'write') toVote(); else if (G.phase === 'show') { nextAt = 0; showNext(); } else toReveal(); },
-  next: () => { if (G.round >= G.total || !G.qs.length) { G.phase = 'end'; push(); draw(); } else ask(); },
+  next: onward,
+  pause: () => { G.paused = true; G.ends = 0; push(); draw(true); },
+  removing: () => { removing = !removing; draw(true); },
+  kick: b => kick(b.dataset.k),
   again: () => { G.phase = 'lobby'; G.rk = rid(); G.total = Math.max(5, G.total); push(); draw(); }
 };
 app.addEventListener('click', e => {
