@@ -38,18 +38,28 @@ label,.lab{font-weight:700;display:block}
 .code{font:400 clamp(52px,17vw,84px)/1 var(--big);letter-spacing:.06em}
 .q{font:400 clamp(28px,8.4vw,38px)/1.15 var(--big);text-wrap:balance;overflow-wrap:anywhere}
 mark{background:var(--gravy);color:var(--cream);border-radius:10px;padding:0 .22em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+@keyframes pop{0%{transform:scale(.6) rotate(-3deg);opacity:0}70%{transform:scale(1.04) rotate(1deg);opacity:1}100%{transform:none}}
+.av{flex:none;display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;overflow:hidden;color:var(--gravy);font:400 17px/1 var(--big)}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+.av.big{width:104px;height:104px;font-size:48px}
+.who{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}
+.photo{position:relative;display:flex;align-items:center;gap:16px;min-height:104px;cursor:pointer}
+.photo input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.photo b{text-decoration:underline;text-underline-offset:.2em}
+.photo:focus-within{outline:3px solid var(--ink);outline-offset:3px;border-radius:16px}
 .people{display:flex;flex-wrap:wrap;gap:8px}
-.people li{background:var(--cream);color:var(--gravy);border-radius:99px;padding:8px 16px;font-weight:700;overflow-wrap:anywhere}
+.people li{display:flex;align-items:center;gap:10px;background:var(--cream);color:var(--gravy);border-radius:99px;padding:6px 18px 6px 6px;font-weight:700;overflow-wrap:anywhere}
 .people li.off{opacity:.5}
 .picks{display:grid;gap:12px}
 .picks button{width:100%;text-align:left;font-size:20px;line-height:1.3;padding:18px 20px;overflow-wrap:anywhere}
+.picks button.in{animation:pop .45s ease-out}.picks button:disabled{opacity:1}.picks.open button:disabled{opacity:.55}
 .picks button[aria-pressed=true]{background:var(--gravy);color:var(--cream)}
 .res{display:grid;gap:12px}
 .res .card p.a{font-size:20px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
 .res .card.win{background:var(--gravy);color:var(--cream);padding:24px}
 .res .card.win p.a{font:400 30px/1.15 var(--big)}
-.by{display:flex;justify-content:space-between;gap:12px;margin-top:10px}
-.score li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;font-weight:700;border-top:2px solid color-mix(in srgb,currentColor 20%,transparent)}
+.by{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+.score li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;font-weight:700;border-top:2px solid color-mix(in srgb,currentColor 20%,transparent)}
 .score li:first-child{border-top:0}
 .opts{display:flex;flex-wrap:wrap;gap:8px}
 .opts label{position:relative}
@@ -59,14 +69,14 @@ mark{background:var(--gravy);color:var(--cream);border-radius:10px;padding:0 .22
 .opts input:focus-visible+span{outline:3px solid var(--gravy);outline-offset:3px}
 .plate{width:100%;height:auto;display:block;max-height:38vh}
 .small{font-size:15px}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <main id="app"></main>
 <script src="mqtt.min.js"></script>
 <script src="questions.js"></script>
-<script src="link.js?v=2"></script>
+<script src="link.js?v=3"></script>
 <script>
 {
 const $ = id => document.getElementById(id), app = $('app');
@@ -75,13 +85,16 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.floor(Math.random() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const store = (box, k, v) => { try { if (v === undefined) return JSON.parse(box().getItem('roast-' + k)); box().setItem('roast-' + k, JSON.stringify(v)); } catch { return null; } };
 const tab = () => sessionStorage, keep = () => localStorage;
-const MAX = 16, WAIT = {write: 0, vote: 45};
+const VER = 3, MAX = 16, WAIT = {write: 0, vote: 45};
 
 // ---- this phone ----
 let me = Object.assign({pid: rid(), code: '', name: '', a: null, v: null, draft: ''}, store(tab, 'me'));
 let G = store(tab, 'game');          // the shared game, owned by the host
 let link = null, joinedAt = 0, note = '', editing = false, resumed = false;
 let mineQs = store(keep, 'questions') || [];
+let myPic = store(keep, 'pic');      // {id, d}: d is a small JPEG
+const pics = new Map(), asked = {}, sent = {};
+if (myPic) pics.set(myPic.id, myPic.d);
 const saveMe = () => store(tab, 'me', me);
 const host = () => !!G && G.host === me.pid;
 const seatOf = pid => G?.players.find(p => p.pid === pid);
@@ -89,7 +102,9 @@ const seat = k => G.players.find(p => p.k === k);
 const nameOf = k => seat(k)?.name || 'Someone who left';
 
 function mine() {
-  const s = {pid: me.pid, name: me.name, a: me.a, v: me.v};
+  const s = {pid: me.pid, name: me.name, a: me.a, v: me.v, pic: myPic?.id || null};
+  const want = G ? G.players.map(p => p.pic).filter(id => id && !pics.has(id)) : [];
+  if (want.length) s.want = want;
   if (!G || G.phase === 'lobby') s.qs = mineQs.slice(0, 30);
   if (host()) s.game = {...G, left: G.ends ? Math.max(0, G.ends - Date.now()) : 0, ends: 0};
   return s;
@@ -97,7 +112,7 @@ function mine() {
 async function connect() {
   joinedAt = Date.now(); quiet = 0; gone = 0; saveMe();
   if (location.hash.slice(1) !== me.code) history.replaceState(null, '', '#' + me.code);
-  link = await openLink(me.code, mine, changed);
+  link = await openLink(me.code, mine, changed, gotPic);
   changed();
 }
 async function leave() {
@@ -109,7 +124,7 @@ async function leave() {
 }
 
 // ---- host: owns the game ----
-function push() { G.v++; store(tab, 'game', G); link?.send(); }
+function push() { G.v++; G.ver = VER; store(tab, 'game', G); link?.send(); }
 function create() {
   const L = 'BCDFGHJKLMNPQRSTVWXZ', r = crypto.getRandomValues(new Uint32Array(5));
   me.code = [...r].map(n => L[n % 20]).join('');
@@ -118,7 +133,7 @@ function create() {
 // e is the seniority of a copy of the game. A stand-in table opened by a guest is 0,
 // so it gives way as soon as the real one is heard from.
 function setTable(e) {
-  G = {e, v: 1, host: me.pid, phase: 'lobby', players: [], round: 0, total: 10, timer: 90,
+  G = {ver: VER, n: 0, e, v: 1, host: me.pid, phase: 'lobby', players: [], round: 0, total: 10, timer: 90,
     packs: ['cheeky', 'savage', 'whatif'], qs: [], rk: '', q: '', subj: null, got: {}, list: [], votes: {}, res: [], best: [], ends: 0};
   store(tab, 'game', G);
 }
@@ -157,12 +172,19 @@ function ask(swap) {
 function toVote() {
   G.list = mix(Object.keys(G.got)).map(k => ({k, t: G.got[k]}));
   if (G.list.length < 2) return toReveal();
-  G.phase = 'vote'; clock(WAIT.vote); push(); draw();
+  G.phase = 'show'; G.n = 0; G.ends = 0; nextAt = Date.now() + 1200; push(); draw();
+}
+// Answers land one at a time, in the same order on every phone, then voting opens.
+let nextAt = 0;
+function showNext() {
+  if (Date.now() < nextAt) return;
+  if (G.n < G.list.length) { nextAt = Date.now() + 2800 + G.list[G.n].t.length * 45; G.n++; push(); draw(); }
+  else { G.phase = 'vote'; clock(WAIT.vote); push(); draw(); }
 }
 function toReveal() {
   G.res = G.list.map((a, i) => {
     const by = Object.keys(G.votes).filter(k => G.votes[k] === i);
-    return {...a, by, pts: by.reduce((n, k) => n + (k === G.subj ? 2 : 1), 0)};
+    return {...a, by, pts: by.length};
   }).sort((a, b) => b.pts - a.pts);
   for (const r of G.res) { const p = seat(r.k); if (p) p.score += r.pts; if (r.pts) G.best.push({q: G.q, s: G.subj ? nameOf(G.subj) : '', t: r.t, n: nameOf(r.k), pts: r.pts}); }
   G.best = G.best.sort((a, b) => b.pts - a.pts).slice(0, 5);
@@ -174,14 +196,15 @@ function run() {
   const here = [mine(), ...link.others()].filter(p => typeof p.pid === 'string' && p.name);
   for (const p of G.players) { const on = here.some(h => h.pid === p.pid); if (on !== p.on) { p.on = on; ch = true; } }
   for (const h of here) {
-    if (seatOf(h.pid)) continue;
+    const had = seatOf(h.pid), pic = okId(h.pic) ? h.pic : null;
+    if (had) { if (had.pic !== pic) { had.pic = pic; ch = true; } continue; }
     const nm = String(h.name).trim().slice(0, 16) || 'Mystery guest', same = n => p => p.name.toLowerCase() === n.toLowerCase();
     const old = G.players.find(p => !p.on && same(nm)(p));
-    if (old) { old.pid = h.pid; old.on = true; ch = true; continue; }
+    if (old) { old.pid = h.pid; old.on = true; old.pic = pic; ch = true; continue; }
     if (G.players.length >= MAX) continue;
     let n = nm, i = 2; while (G.players.some(same(n))) n = nm + ' ' + i++;
     const turns = G.players.length ? Math.min(...G.players.map(p => p.turns)) : 0;
-    G.players.push({k: rid(), pid: h.pid, name: n, score: 0, turns, on: true}); ch = true;
+    G.players.push({k: rid(), pid: h.pid, name: n, pic, score: 0, turns, on: true}); ch = true;
   }
   if (G.phase === 'lobby' && G.players.some(p => !p.on)) { G.players = G.players.filter(p => p.on); ch = true; }
   for (const h of here) {
@@ -189,11 +212,46 @@ function run() {
     if (G.phase === 'write' && h.a?.r === G.rk && !G.got[s.k]) { const t = String(h.a.t).trim().slice(0, 140); if (t) { G.got[s.k] = t; ch = true; } }
     if (G.phase === 'vote' && h.v?.r === G.rk && G.votes[s.k] !== h.v.i && G.list[h.v.i] && G.list[h.v.i].k !== s.k) { G.votes[s.k] = h.v.i; ch = true; }
   }
+  if (ch) push();
+  if (G.phase === 'show') return showNext();
   const on = G.players.filter(p => p.on), late = G.ends && Date.now() > G.ends + 1500;
   if (G.phase === 'write' && (late || (on.length > 1 && on.every(p => G.got[p.k])))) return toVote();
   if (G.phase === 'vote' && (late || on.every(p => p.k in G.votes || !canVote(p.k)))) return toReveal();
-  if (ch) push();
 }
+
+// ---- photos: sent once, only to phones that ask ----
+const okId = id => typeof id === 'string' && /^[a-z0-9]{4,12}$/.test(id);
+function gotPic(p) {
+  if (!okId(p.id) || typeof p.d !== 'string' || p.d.length > 60000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.d)) return;
+  pics.set(p.id, p.d); draw();
+}
+function servePics() {
+  for (const p of link.others()) for (const id of Array.isArray(p.want) ? p.want : []) {
+    // The owner answers. The host helps out if the owner has gone.
+    if (!pics.has(id) || !(myPic?.id === id || (host() && !link.others().some(o => o.pic === id)))) continue;
+    if (Date.now() - (sent[id] || 0) < 3000) continue;
+    sent[id] = Date.now(); link.sendPic({id, d: pics.get(id)});
+  }
+}
+async function setPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = new Image(); im.src = url; await im.decode();
+    const c = document.createElement('canvas'), z = Math.min(im.naturalWidth, im.naturalHeight);
+    c.width = c.height = 208;
+    // Portrait photos crop towards the top, where the face usually is.
+    c.getContext('2d').drawImage(im, (im.naturalWidth - z) / 2, (im.naturalHeight - z) * .35, z, z, 0, 0, 208, 208);
+    myPic = {id: rid(), d: c.toDataURL('image/jpeg', .72)};
+    pics.set(myPic.id, myPic.d); store(keep, 'pic', myPic); note = '';
+    const e = $('mypic'); if (e) { e.innerHTML = face({name: me.name, pic: myPic.id}, 'big'); $('phototxt').textContent = 'Change your photo'; }
+    link?.send(); draw();
+  } catch { note = 'That photo wouldn’t open. Try another one.'; draw(); }
+  URL.revokeObjectURL(url);
+}
+const TINT = ['#ffb38a', '#a9e08f', '#ffd86b', '#f2a3c2', '#9fd4e8', '#d9c2f0'];
+const face = (p, c = '') => `<span class="av ${c}" ${p?.pic ? `data-pic="${esc(p.pic)}"` : ''} aria-hidden="true" style="background:${TINT[[...(p?.name || '?')].reduce((n, x) => n + x.codePointAt(0), 0) % 6]}">${esc([...(p?.name || '?')][0].toUpperCase())}</span>`;
+const who = k => `<span class="who">${face(seat(k))}<strong>${esc(nameOf(k))}</strong></span>`;
+const photo = () => `<label class="photo"><span id="mypic">${face({name: me.name, pic: myPic?.id}, 'big')}</span><b id="phototxt">${myPic ? 'Change your photo' : 'Add your photo'}</b><input type="file" id="file" accept="image/*"></label>`;
 
 // ---- everyone: follow the newest game, and replace a host who vanishes ----
 let quiet = 0, gone = 0, tick = 0, deadline = 0, dkey = '';
@@ -202,6 +260,11 @@ function changed() {
   if (!link) return;
   for (const p of link.others()) {
     const g = p.game;
+    if (g?.ver > VER) {
+      // Someone has a newer version of the game, so fetch it, once.
+      if (store(tab, 'upd') !== g.ver) { store(tab, 'upd', g.ver); saveMe(); location.replace(location.pathname + '?v=' + g.ver + '#' + me.code); }
+      return;
+    }
     if (g && Array.isArray(g.players) && g.host === p.pid && newer(g, G)) {
       G = {...g}; store(tab, 'game', G);
     }
@@ -211,6 +274,7 @@ function changed() {
     if (!host()) { if (k !== dkey) { dkey = k; deadline = G.left ? Date.now() + G.left : 0; } }
     else { dkey = k; deadline = G.ends; }
   }
+  servePics();
   const now = Date.now();
   if (G && now - tick > 900) {
     tick = now;
@@ -250,14 +314,16 @@ const PLATE = `<svg class="plate" viewBox="0 0 400 230" role="img" aria-label="A
 
 const question = () => G.subj ? esc(G.q).replace(/\[name\]/gi, `<mark>${esc(nameOf(G.subj))}</mark>`) : esc(G.q);
 const opt = (type, name, v, txt, on) => `<label><input type="${type}" name="${name}" value="${v}" ${on ? 'checked' : ''}><span>${txt}</span></label>`;
+const victim = () => G.subj ? face(seat(G.subj), 'big') : '';
 const topbar = () => `<div class="top"><span>Question ${G.round} of ${G.total}</span><span class="time" id="time"></span></div>`;
-const scores = () => `<ol class="score">${[...G.players].sort((a, b) => b.score - a.score).map(p => `<li><span>${esc(p.name)}</span><span>${p.score}</span></li>`).join('')}</ol>`;
+const scores = () => `<ol class="score">${[...G.players].sort((a, b) => b.score - a.score).map(p => `<li>${who(p.k)}<span>${p.score}</span></li>`).join('')}</ol>`;
 const pts = n => n + (n === 1 ? ' point' : ' points');
 
 const S = {
   home: () => {
     const code = location.hash.slice(1).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
     return `<h1>Roast dinner</h1>${PLATE}<p>Answer questions about each other. Vote for the best burn.</p>
+    ${photo()}
     <div class="field"><label for="name">Your name</label><input type="text" id="name" maxlength="16" autocomplete="off" value="${esc(me.name || store(keep, 'name') || '')}"></div>
     ${code.length === 5 ? `<button class="go" data-do="join" data-code="${code}">Join game ${code}</button><button class="text" data-do="fresh">Start or join a different game</button>`
       : `<button class="go" data-do="create">Start a new game</button>
@@ -268,6 +334,7 @@ const S = {
   lobby: () => `<div><p class="lab">Game code</p><p class="code">${esc(me.code)}</p></div>
     <button data-do="share" id="share">Send the link</button>
     <div class="field"><h3>At the table</h3><ul class="people" id="people"></ul></div>
+    ${photo()}
     <div class="field"><span class="lab">Questions</span><div class="opts">${[5, 10, 15, 20].map(n => opt('radio', 'total', n, n, G.total === n)).join('')}</div></div>
       <div class="field"><span class="lab">Time to answer</span><div class="opts">${[[60, '60 seconds'], [90, '90 seconds'], [0, 'No limit']].map(([n, t]) => opt('radio', 'timer', n, t, G.timer === n)).join('')}</div></div>
       <div class="field"><span class="lab">Question packs</span><div class="opts">${Object.entries(PACKS).map(([k, p]) => opt('checkbox', 'pack', k, p.label, G.packs.includes(k))).join('')}</div></div>
@@ -277,20 +344,20 @@ const S = {
   edit: () => `<h2>Your own questions</h2><p>One per line. Put [name] where the victim’s name goes. Everyone at the table can add their own, and they get picked before the built-in ones.</p>
     <div class="field"><label for="own">Questions</label><textarea id="own" rows="9" placeholder="What did [name] really do in Magaluf?">${esc(mineQs.join('\n'))}</textarea></div>
     <p class="small">Saved on this phone for next time. Up to 30.</p><button class="go" data-do="saveqs">Save questions</button>`,
-  write: () => `${topbar()}<p class="q">${question()}</p>
+  write: () => `${topbar()}${victim()}<p class="q">${question()}</p>
     <form class="field" id="af"><label for="ans">${G.subj && seatOf(me.pid)?.k === G.subj ? 'This one’s about you. Get in first.' : 'Your answer'}</label>
     <textarea id="ans" maxlength="140" rows="3" enterkeyhint="send">${esc(me.draft)}</textarea><button class="go">Send it</button></form>
     ${hostBits('Swap question')}`,
-  sent: () => `${topbar()}<p class="q">${question()}</p><div class="card"><p class="small">Your answer</p><h3>${esc(me.a?.r === G.rk ? me.a.t : G.got[seatOf(me.pid)?.k] || '')}</h3></div><p id="wait" role="status"></p>${hostBits()}`,
-  vote: () => { const k = seatOf(me.pid)?.k; return `${topbar()}<p class="q">${question()}</p><h3>Pick the best one</h3>
-    <div class="picks" id="picks">${G.list.map((a, i) => a.k === k ? '' : `<button data-vote="${i}" aria-pressed="false">${esc(a.t)}</button>`).join('')}</div>
-    ${G.subj ? `<p class="small">${k === G.subj ? 'It’s about you, so your vote counts double.' : esc(nameOf(G.subj)) + '’s vote counts double.'}</p>` : ''}<p id="wait" role="status"></p>${hostBits()}`; },
+  sent: () => `${topbar()}${victim()}<p class="q">${question()}</p><div class="card"><p class="small">Your answer</p><h3>${esc(me.a?.r === G.rk ? me.a.t : G.got[seatOf(me.pid)?.k] || '')}</h3></div><p id="wait" role="status"></p>${hostBits()}`,
+  vote: () => { const k = seatOf(me.pid)?.k; return `${topbar()}<h2>${question()}</h2><h3 id="ask" role="status"></h3>
+    <div class="picks" id="picks">${G.list.map((a, i) => `<button data-vote="${i}" ${a.k === k ? 'data-own' : ''} aria-pressed="false" disabled hidden>${esc(a.t)}</button>`).join('')}</div>
+    <p id="wait" role="status"></p>${hostBits()}`; },
   reveal: () => `${topbar()}<h2>${question()}</h2><div class="res">${G.res.length ? G.res.map(r => `<div class="card ${r.pts && r.pts === G.res[0].pts ? 'win' : ''}"><p class="a">${esc(r.t)}</p>
-      <div class="by"><strong>${esc(nameOf(r.k))}</strong><strong>${r.pts ? '+' + r.pts : '0'}</strong></div>${r.by.length ? `<p class="small">Picked by ${r.by.map(k => esc(nameOf(k)) + (k === G.subj ? ' (double)' : '')).join(', ')}</p>` : ''}</div>`).join('') : '<div class="card"><p class="a">Nobody answered. Shameful.</p></div>'}</div>
+      <div class="by">${who(r.k)}<strong>${r.pts ? '+' + r.pts : '0'}</strong></div>${r.by.length ? `<p class="small">Picked by ${r.by.map(k => esc(nameOf(k))).join(', ')}</p>` : ''}</div>`).join('') : '<div class="card"><p class="a">Nobody answered. Shameful.</p></div>'}</div>
     ${host() ? `<button class="go" data-do="next">${G.round >= G.total || !G.qs.length ? 'See the final scores' : 'Next question'}</button>` : `<p>${esc(hostName())} moves us on.</p>`}
     <div class="card"><h3>Scores</h3>${scores()}</div>`,
   end: () => { const top = Math.max(...G.players.map(p => p.score)), w = G.players.filter(p => p.score === top).map(p => esc(p.name));
-    return `<h1>${w.join(' and ')} ${w.length > 1 ? 'win' : 'wins'}</h1><p>${pts(top)} for being the most savage at the table.</p>
+    return `<div class="who">${G.players.filter(p => p.score === top).map(p => face(p, 'big')).join('')}</div><h1>${w.join(' and ')} ${w.length > 1 ? 'win' : 'wins'}</h1><p>${pts(top)} for being the most savage at the table.</p>
     <div class="card">${scores()}</div>
     ${G.best.length ? `<h2>Best burns</h2><div class="res">${G.best.slice(0, 3).map(b => `<div class="card"><p class="small">${esc(b.q.replace(/\[name\]/gi, b.s))}</p><p class="a">${esc(b.t)}</p><div class="by"><strong>${esc(b.n)}</strong><strong>${pts(b.pts)}</strong></div></div>`).join('')}</div>` : ''}
     ${host() ? '<button class="go" data-do="again">Play again</button>' : `<p>${esc(hostName())} can start another.</p>`}<button class="text" data-do="leave">Leave game</button>`; }
@@ -303,6 +370,7 @@ function screen() {
   if (editing) return 'edit';
   if (!me.code) return 'home';
   if (!G || !link || !seatOf(me.pid)) return 'find';
+  if (G.phase === 'show') return 'vote';
   if (G.phase === 'write') return answered() ? 'sent' : 'write';
   return G.phase;
 }
@@ -318,7 +386,7 @@ function draw(force) {
   if (s === 'find') put('note', !link || Date.now() - joinedAt < 9000 ? 'One moment.' : !link.live() ? 'Can’t connect. Check your signal, or switch between Wi-Fi and mobile data. Still trying.' : 'Getting the table ready.');
   else if (s === 'home') put('note', note);
   if (s === 'lobby') {
-    const h = G.players.map(p => `<li>${esc(p.name)}</li>`).join('');
+    const h = G.players.map(p => `<li>${face(p)}${esc(p.name)}</li>`).join('');
     if ($('people').dataset.h !== h) { $('people').innerHTML = h; $('people').dataset.h = h; }
     put('edit', mineQs.length ? `Edit your questions (${mineQs.length})` : 'Add your own questions');
     $('begin').disabled = G.players.length < 3;
@@ -326,11 +394,23 @@ function draw(force) {
     put('note', note || (link.live() ? (G.players.length < 3 ? 'You need at least 3 people.' : 'Anyone can press start once you’re all here.') : 'Reconnecting…'));
   }
   if ($('time')) put('time', deadline && s !== 'reveal' ? String(Math.max(0, Math.ceil((deadline - Date.now()) / 1000))) : '');
-  if (s === 'sent' || s === 'vote') {
+  if (s === 'vote' && G.phase === 'show') put('wait', '');
+  else if (s === 'sent' || s === 'vote') {
     const w = G.players.filter(p => p.on && (s === 'sent' ? !G.got[p.k] : !(p.k in G.votes) && canVote(p.k))).map(p => p.pid === me.pid ? 'you' : p.name);
     put('wait', !link.live() ? 'Reconnecting…' : w.length ? 'Waiting for ' + w.join(', ') + '.' : '');
   }
-  if (s === 'vote') for (const b of document.querySelectorAll('[data-vote]')) b.setAttribute('aria-pressed', me.v?.r === G.rk && me.v.i === +b.dataset.vote);
+  if (s === 'vote') {
+    const open = G.phase === 'vote', n = open ? G.list.length : G.n;
+    put('ask', open ? 'Now pick the best one' : 'The answers are in');
+    $('picks').classList.toggle('open', open);
+    for (const b of document.querySelectorAll('[data-vote]')) {
+      const i = +b.dataset.vote;
+      b.setAttribute('aria-pressed', me.v?.r === G.rk && me.v.i === i);
+      b.disabled = !open || 'own' in b.dataset;
+      if (b.hidden && i < n) { b.hidden = false; if (!open) { b.classList.add('in'); b.scrollIntoView({block: 'nearest', behavior: 'smooth'}); } }
+    }
+  }
+  for (const e of document.querySelectorAll('.av[data-pic]')) if (!e.firstElementChild && pics.has(e.dataset.pic)) { const im = new Image(); im.alt = ''; im.src = pics.get(e.dataset.pic); e.replaceChildren(im); }
 }
 
 // ---- taps ----
@@ -364,7 +444,7 @@ const DO = {
   },
   begin: () => { note = ''; begin(); },
   swap: () => ask(true),
-  skip: () => G.phase === 'write' ? toVote() : toReveal(),
+  skip: () => { if (G.phase === 'write') toVote(); else if (G.phase === 'show') { nextAt = 0; showNext(); } else toReveal(); },
   next: () => { if (G.round >= G.total || !G.qs.length) { G.phase = 'end'; push(); draw(); } else ask(); },
   again: () => { G.phase = 'lobby'; G.rk = rid(); G.total = Math.max(5, G.total); push(); draw(); }
 };
@@ -374,13 +454,14 @@ app.addEventListener('click', e => {
   else if (b.dataset.do) DO[b.dataset.do](b);
 });
 app.addEventListener('submit', e => { e.preventDefault(); answer($('ans').value); });
-app.addEventListener('input', e => { if (e.target.id === 'ans') { me.draft = e.target.value; saveMe(); } });
+app.addEventListener('input', e => { if (e.target.id === 'ans') { me.draft = e.target.value; saveMe(); } if (e.target.id === 'name') me.name = e.target.value; });
 app.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.isComposing) return;
   if (e.target.id === 'ans') { e.preventDefault(); answer(e.target.value); }
   if (e.target.id === 'code') DO.join({dataset: {}});
 });
 app.addEventListener('change', e => {
+  if (e.target.id === 'file') { if (e.target.files[0]) setPhoto(e.target.files[0]); e.target.value = ''; return; }
   const {name, value} = e.target; if (G?.phase !== 'lobby' || !['pack', 'total', 'timer'].includes(name)) return;
   if (!host()) takeOver(1);
   if (name === 'pack') G.packs = [...document.querySelectorAll('[name=pack]:checked')].map(x => x.value);

@@ -6,7 +6,7 @@ const RELAYS = [
   ['wss://public.cloud.shiftr.io:443/', {username: 'public', password: 'public'}]
 ];
 
-async function openLink(code, getMine, onChange) {
+async function openLink(code, getMine, onChange, onPic = () => {}) {
   const enc = new TextEncoder(), dec = new TextDecoder();
   const base = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveBits']);
   const bits = new Uint8Array(await crypto.subtle.deriveBits(
@@ -18,11 +18,12 @@ async function openLink(code, getMine, onChange) {
   let q = 0, last = 0, closed = false;
   const live = () => clients.some(c => c.connected);
 
-  async function send(state = getMine()) {
+  // pic: a one-off photo message. It never replaces anyone's live state.
+  async function send(state = getMine(), pic) {
     if (closed) return;
-    last = Date.now();
+    if (!pic) last = Date.now();
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const body = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, enc.encode(JSON.stringify({p: me, q: ++q, s: state}))));
+    const body = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, enc.encode(JSON.stringify(pic ? {p: me, pic} : {p: me, q: ++q, s: state}))));
     const out = new Uint8Array(12 + body.length); out.set(iv); out.set(body, 12);
     for (const c of clients) if (c.connected) c.publish(topic, out);
   }
@@ -32,7 +33,9 @@ async function openLink(code, getMine, onChange) {
       const b = new Uint8Array(raw);
       m = JSON.parse(dec.decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: b.slice(0, 12)}, key, b.slice(12))));
     } catch { return; }
-    if (closed || !m || m.p === me || typeof m.p !== 'string' || typeof m.q !== 'number') return;
+    if (closed || !m || m.p === me || typeof m.p !== 'string') return;
+    if (m.pic) return onPic(m.pic);
+    if (typeof m.q !== 'number') return;
     const old = seen.get(m.p);
     if (old && m.q <= old.q) return;
     const s = m.s && typeof m.s === 'object' ? m.s : null;
@@ -76,7 +79,7 @@ async function openLink(code, getMine, onChange) {
   addEventListener('pageshow', back);
   document.addEventListener('visibilitychange', back);
   return {
-    send: () => send(), live,
+    send: () => send(), sendPic: pic => send(null, pic), live,
     others: () => [...seen.values()].filter(v => v.s).map(v => v.s),
     close: async () => {
       await send(null); closed = true; clearInterval(beat);
