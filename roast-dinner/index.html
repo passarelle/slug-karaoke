@@ -78,7 +78,8 @@ mark{background:var(--gravy);color:var(--cream);border-radius:10px;padding:0 .22
 .opts span{display:block;min-height:44px;padding:10px 18px;border-radius:99px;background:color-mix(in srgb,var(--cream) 55%,transparent)}
 .opts input:checked+span{background:var(--gravy);color:var(--cream)}
 .opts input:focus-visible+span{outline:3px solid var(--gravy);outline-offset:3px}
-.pud{display:block;width:100%;height:auto;max-height:36vh;object-fit:contain}
+.pudbox{width:100%;height:min(36vh,300px)}.pudbox.small{height:min(21vh,170px)}.pudbox.tall{height:min(38vh,320px)}
+.pudbox canvas{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .small{font-size:15px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -88,6 +89,7 @@ mark{background:var(--gravy);color:var(--cream);border-radius:10px;padding:0 .22
 <script src="mqtt.min.js"></script>
 <script src="questions.js"></script>
 <script src="link.js?v=3"></script>
+<script src="pud.js?v=8"></script>
 <script>
 {
 const $ = id => document.getElementById(id), app = $('app');
@@ -96,7 +98,7 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.floor(Math.random() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const store = (box, k, v) => { try { if (v === undefined) return JSON.parse(box().getItem('roast-' + k)); box().setItem('roast-' + k, JSON.stringify(v)); } catch { return null; } };
 const tab = () => sessionStorage, keep = () => localStorage;
-const VER = 7, MAX = 16, WAIT = {vote: 20};
+const VER = 8, MAX = 16, WAIT = {vote: 20};
 
 // ---- this phone ----
 let me = Object.assign({pid: rid(), code: '', name: '', a: null, v: null, draft: ''}, store(tab, 'me'));
@@ -311,10 +313,11 @@ function changed() {
   if (G && now - tick > 900) {
     tick = now;
     const o = link.others();
-    const missing = !host() && link.live() && o.length && !o.some(p => p.pid === G.host);
-    gone = missing ? gone + 1 : 0;
+    const missing = !host() && o.length && !o.some(p => p.pid === G.host), limit = G.phase === 'lobby' ? 10 : 15;
+    // If our own signal blips, hold the count, but leave time to hear the host again.
+    gone = !missing ? 0 : link.live() ? gone + 1 : Math.min(gone, limit - 5);
     const rank = G.players.filter(p => p.on && p.pid !== G.host).findIndex(p => p.pid === me.pid);
-    if (rank >= 0 && gone > (G.phase === 'lobby' ? 10 : 15) + rank * 4) {
+    if (rank >= 0 && gone > limit + rank * 4) {
       gone = 0; G = {...G, e: G.e + 1, host: me.pid, ends: deadline ? Math.max(deadline, now + 15000) : 0}; push();
     }
   }
@@ -335,7 +338,8 @@ function answer(t) {
 function vote(i) { me.v = {r: G.rk, i}; saveMe(); link.send(); if (host()) run(); draw(); }
 
 // ---- screens ----
-const PUD = '<img class="pud" src="pud.webp" width="840" height="670" alt="Pud, a smug Yorkshire pudding with gravy running down his head">';
+// Pud's spot on a screen. draw() moves him there and sets his mood.
+const pud = (mood, size = '') => `<div class="pudbox ${size}" data-mood="${mood}"></div>`;
 
 const question = () => G.subj ? esc(G.q).replace(/\[name\]/gi, `<mark>${esc(nameOf(G.subj))}</mark>`) : esc(G.q);
 const opt = (type, name, v, txt, on) => `<label><input type="${type}" name="${name}" value="${v}" ${on ? 'checked' : ''}><span>${txt}</span></label>`;
@@ -351,7 +355,7 @@ const S = {
   home: () => {
     const code = location.hash.slice(1).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
     const l = lastGame();
-    return `<h1>Roast dinner</h1>${PUD}<p>Answer questions about each other. Vote for the best burn.</p>
+    return `<h1>Roast dinner</h1>${pud(note.includes('removed') ? 'bouncer' : 'smug')}<p>Answer questions about each other. Vote for the best burn.</p>
     ${l && (!code || code === l.code) ? `<button class="go" data-do="back">Back to game ${esc(l.code)}</button>` : ''}
     ${photo()}
     <div class="field"><label for="name">Your name</label><input type="text" id="name" maxlength="16" autocomplete="off" value="${esc(me.name || store(keep, 'name') || '')}"></div>
@@ -360,8 +364,8 @@ const S = {
       <div class="field"><label for="code">Or join with a code</label><div class="two"><input type="text" id="code" maxlength="5" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><button data-do="join">Join</button></div></div>`}
     <p id="note" role="status"></p>${matchMedia('(display-mode: standalone)').matches || navigator.standalone ? '' : '<button class="text" data-do="install">Put it on your home screen</button>'}`;
   },
-  find: () => `${PUD}<h1>Finding game ${esc(me.code)}</h1><p id="note" role="status"></p><button class="text" data-do="leave">Go back</button>`,
-  lobby: () => `<div><p class="lab">Game code</p><p class="code">${esc(me.code)}</p></div>
+  find: () => `${pud('asleep')}<h1>Finding game ${esc(me.code)}</h1><p id="note" role="status"></p><button class="text" data-do="leave">Go back</button>`,
+  lobby: () => `${pud('asleep', 'small')}<div><p class="lab">Game code</p><p class="code">${esc(me.code)}</p></div>
     <button data-do="share" id="share">Send the link</button>
     <div class="field"><h3>At the table</h3><ul class="people" id="people"></ul>${removeBtn()}</div>
     ${photo()}
@@ -378,21 +382,21 @@ const S = {
     <form class="field" id="af"><label for="ans">${G.subj && seatOf(me.pid)?.k === G.subj ? 'This one’s about you. Get in first.' : 'Your answer'}</label>
     <textarea id="ans" maxlength="140" rows="3" enterkeyhint="send">${esc(me.draft)}</textarea><button class="go">Send it</button></form>
     ${hostBits('Swap question')}`,
-  sent: () => `${topbar()}${victim()}<p class="q">${question()}</p><div class="card"><p class="small">Your answer</p><h3>${esc(me.a?.r === G.rk ? me.a.t : G.got[seatOf(me.pid)?.k] || '')}</h3></div><p id="wait" role="status"></p>${hostBits()}`,
-  vote: () => { const k = seatOf(me.pid)?.k; return `${topbar()}<h2>${question()}</h2><h3 id="ask" role="status"></h3>
+  sent: () => `${topbar()}${pud('waiting', 'small')}<p class="q">${question()}</p><div class="card"><p class="small">Your answer</p><h3>${esc(me.a?.r === G.rk ? me.a.t : G.got[seatOf(me.pid)?.k] || '')}</h3></div><p id="wait" role="status"></p>${hostBits()}`,
+  vote: () => { const k = seatOf(me.pid)?.k; return `${topbar()}<h2>${question()}</h2>${pud('peeking', 'small')}<h3 id="ask" role="status"></h3>
     <div class="picks" id="picks">${G.list.map((a, i) => `<button data-vote="${i}" ${a.k === k ? 'data-own' : ''} aria-pressed="false" disabled hidden>${esc(a.t)}</button>`).join('')}</div>
     <p id="wait" role="status"></p>${hostBits()}`; },
   picked: () => { const a = myPick(); return `<div class="flash" data-do="flash" role="status"><div class="row">${face(seat(a.k), 'huge')}</div><h1>You chose ${esc(nameOf(a.k))}’s answer!</h1><p>${esc(a.t)}</p></div>`; },
   yours: () => { const by = mineRes().by; return by.length
-    ? `<div class="flash" data-do="flash" role="status"><div class="row">${by.map(k => face(seat(k), by.length === 1 ? 'huge' : 'big')).join('')}</div><h1>${names(by)} picked yours!</h1><p>${pts(by.length)} to you.</p></div>`
-    : `<div class="flash" data-do="flash" role="status">${PUD}<h1>Nobody picked yours</h1><p>${esc(mineRes().t)}</p><p>Tough crowd.</p></div>`; },
-  reveal: () => `${topbar()}<div class="card"><h2>Scores</h2>${scores(true)}</div>
+    ? `<div class="flash" data-do="flash" role="status"><div class="row">${by.map(k => face(seat(k), by.length === 1 ? 'huge' : 'big')).join('')}</div><h1>${names(by)} picked yours!</h1><p>${pts(by.length)} to you.</p>${pud('smug', 'small')}</div>`
+    : `<div class="flash" data-do="flash" role="status">${pud('smug')}<h1>Nobody picked yours</h1><p>${esc(mineRes().t)}</p><p>Tough crowd.</p></div>`; },
+  reveal: () => `${topbar()}${pud('crying', 'small')}<div class="card"><h2>Scores</h2>${scores(true)}</div>
     <button class="go" data-do="ready" id="ready"></button><p id="wait" role="status"></p><button data-do="without" id="without" hidden>Go without them</button>
     <h2>${question()}</h2><div class="res">${G.res.length ? G.res.map(r => `<div class="card ${r.pts && r.pts === G.res[0].pts ? 'win' : ''}"><p class="a">${esc(r.t)}</p>
       <div class="by">${who(r.k)}<strong>${r.pts ? '+' + r.pts : '0'}</strong></div>${r.by.length ? `<p class="small">Picked by ${names(r.by)}</p>` : ''}</div>`).join('') : '<div class="card"><p class="a">Nobody answered. Shameful.</p></div>'}</div>
     ${host() ? removeBtn() : ''}${myPic ? '' : photo()}<p id="note"></p>`,
   end: () => { const top = Math.max(...G.players.map(p => p.score)), w = G.players.filter(p => p.score === top).map(p => esc(p.name));
-    return `<div class="who">${G.players.filter(p => p.score === top).map(p => face(p, 'big')).join('')}</div><h1>${w.join(' and ')} ${w.length > 1 ? 'win' : 'wins'}</h1><p>${pts(top)} for being the most savage at the table.</p>
+    return `${pud('crowning', 'tall')}<div class="who">${G.players.filter(p => p.score === top).map(p => face(p, 'big')).join('')}</div><h1>${w.join(' and ')} ${w.length > 1 ? 'win' : 'wins'}</h1><p>${pts(top)} for being the most savage at the table.</p>
     <div class="card">${scores()}</div>
     ${G.best.length ? `<h2>Best burns</h2><div class="res">${G.best.slice(0, 3).map(b => `<div class="card"><p class="small">${esc(b.q.replace(/\[name\]/gi, b.s))}</p><p class="a">${esc(b.t)}</p><div class="by"><strong>${esc(b.n)}</strong><strong>${pts(b.pts)}</strong></div></div>`).join('')}</div>` : ''}
     <button class="go" data-do="again">Play again</button><button class="text" data-do="leave">Leave game</button>`; }
@@ -409,6 +413,20 @@ const gained = k => G.res.find(x => x.k === k)?.pts || 0;
 function resultStep() {
   if (rv.rk !== G.rk) { rv = {rk: G.rk, at: me.ready === G.rk ? 0 : Date.now()}; for (const n of [1, 2]) setTimeout(draw, STEP * n + 30); }
   return [myPick() && 'picked', mineRes() && 'yours'].filter(Boolean)[Math.floor((Date.now() - rv.at) / STEP)] || 'reveal';
+}
+// Pud reacts to whatever is going on.
+let pudKey = '', pudN = 0;
+function movePud(s, key) {
+  const el = document.querySelector('.pudbox'); if (!el) { pudKey = key; return; }
+  let mood = el.dataset.mood, n = 0;
+  if (s === 'lobby') { n = G.players.length; mood = n < 3 ? 'asleep' : 'smug'; }
+  if (s === 'vote') { n = G.phase === 'vote' ? 0 : G.n; mood = G.phase === 'vote' ? (G.votes[seatOf(me.pid)?.k] === undefined && me.v?.r !== G.rk ? 'judging' : 'waiting') : 'peeking'; }
+  if (s === 'reveal') mood = me.ready === G.rk ? 'waiting' : 'crying';
+  if (link && s !== 'end' && s !== 'home' && !link.live()) mood = 'asleep';
+  Pud.show(el, mood);
+  if (key !== pudKey) { pudKey = key; pudN = n; if (s === 'yours') Pud.play(mineRes().by.length ? 'picked' : 'snub'); }
+  else if (n > pudN) Pud.play('land');
+  pudN = n;
 }
 let shown = '';
 function screen() {
@@ -429,6 +447,7 @@ function draw(force) {
     document.querySelector('[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--bg').trim();
     if (moved) scrollTo(0, 0);
   }
+  movePud(s, key);
   const put = (id, t) => { const e = $(id); if (e && e.textContent !== t) e.textContent = t; };
   if (s === 'find') put('note', !link || Date.now() - joinedAt < 9000 ? 'One moment.' : !link.live() ? 'Can’t connect. Check your signal, or switch between Wi-Fi and mobile data. Still trying.' : 'Getting the table ready.');
   else if (s === 'home' || s === 'reveal') put('note', note);
@@ -504,7 +523,7 @@ const DO = {
   back: () => {
     const l = lastGame(); if (!l) return draw(true);
     me = {pid: l.pid, code: l.code, name: l.name, a: null, v: null, draft: ''};
-    G = l.g || null; resumed = !!G; note = ''; go();
+    G = l.g || null; resumed = !!G; store(tab, 'game', G); note = ''; go();
   },
   install: () => {
     if (installer) { installer.prompt(); installer = null; return; }
@@ -534,6 +553,7 @@ app.addEventListener('change', e => {
   else if (name === 'total' || name === 'timer') G[name] = +value;
   note = ''; push(); draw();
 });
+for (const [ev, y] of [['focusin', 1], ['focusout', 0]]) app.addEventListener(ev, e => { if (e.target.matches('input, textarea')) Pud.look(0, y); });
 addEventListener('hashchange', () => {
   const c = location.hash.slice(1).toUpperCase();
   if (!me.code) draw(true); else if (c && c !== me.code) location.reload();
