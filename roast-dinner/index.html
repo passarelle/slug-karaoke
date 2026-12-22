@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Roast dinner">
-<meta property="og:image" content="https://passarelle.github.io/slug-karaoke/roast-dinner/share.png">
+<meta property="og:image" content="https://passarelle.github.io/slug-karaoke/roast-dinner/share-2.jpg">
 <meta property="og:title" content="Roast dinner">
 <meta property="og:description" content="Answer questions about each other. Vote for the best burn.">
 <title>Roast dinner</title>
@@ -78,7 +78,7 @@ mark{background:var(--gravy);color:var(--cream);border-radius:10px;padding:0 .22
 .opts span{display:block;min-height:44px;padding:10px 18px;border-radius:99px;background:color-mix(in srgb,var(--cream) 55%,transparent)}
 .opts input:checked+span{background:var(--gravy);color:var(--cream)}
 .opts input:focus-visible+span{outline:3px solid var(--gravy);outline-offset:3px}
-.plate{width:100%;height:auto;display:block;max-height:38vh}
+.pud{display:block;width:100%;height:auto;max-height:36vh;object-fit:contain}
 .small{font-size:15px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -96,7 +96,7 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.floor(Math.random() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const store = (box, k, v) => { try { if (v === undefined) return JSON.parse(box().getItem('roast-' + k)); box().setItem('roast-' + k, JSON.stringify(v)); } catch { return null; } };
 const tab = () => sessionStorage, keep = () => localStorage;
-const VER = 6, MAX = 16, WAIT = {vote: 20};
+const VER = 7, MAX = 16, WAIT = {vote: 20};
 
 // ---- this phone ----
 let me = Object.assign({pid: rid(), code: '', name: '', a: null, v: null, draft: ''}, store(tab, 'me'));
@@ -335,14 +335,7 @@ function answer(t) {
 function vote(i) { me.v = {r: G.rk, i}; saveMe(); link.send(); if (host()) run(); draw(); }
 
 // ---- screens ----
-const PLATE = `<svg class="plate" viewBox="0 0 400 230" role="img" aria-label="A roast dinner with a smug Yorkshire pudding">
-<ellipse cx="200" cy="150" rx="190" ry="74" fill="#3d160d"/><ellipse cx="200" cy="140" rx="190" ry="74" fill="#fff8ea"/><ellipse cx="200" cy="138" rx="150" ry="54" fill="#f1e2c4"/>
-<path d="M92 142c10-34 60-26 108-28s112-4 112 28-60 42-118 40-112-8-102-40z" fill="#7a3417"/>
-<g fill="#ff8a4a"><path d="M272 116l66 14-60 14z"/><path d="M262 138l64 24-66 2z"/></g><g fill="#4f9a35"><path d="M336 122l24-10-10 14 12 8-26 4zM324 154l26-4-14 10 8 12-22-8z"/></g>
-<g fill="#5fae42">${[[96,150],[110,160],[84,138],[104,140],[122,150],[126,166],[98,170],[142,172],[78,154]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9"/>`).join('')}</g>
-<g fill="#ffc34d"><ellipse cx="238" cy="164" rx="30" ry="20"/><ellipse cx="190" cy="172" rx="28" ry="18"/></g><g fill="#ffdf94"><ellipse cx="230" cy="157" rx="15" ry="7"/><ellipse cx="182" cy="166" rx="13" ry="6"/></g>
-<path d="M112 74c-8-34 26-40 40-34 8-26 50-30 62-10 22-14 56 2 48 34 18 10 8 40-8 46-12 34-116 36-132 2-22-4-26-30-10-38z" fill="#d98a2b"/><path d="M134 72c4-20 98-24 110-2 8 34-14 52-54 52s-62-20-56-50z" fill="#f0b04c"/>
-<g fill="none" stroke="#3d160d" stroke-width="6" stroke-linecap="round"><path d="M154 66l24 6M206 58c8-6 18-6 24 0M168 102c14 10 36 8 50-8"/></g><g fill="#3d160d"><circle cx="168" cy="84" r="6"/><circle cx="216" cy="78" r="6"/></g></svg>`;
+const PUD = '<img class="pud" src="pud.webp" width="840" height="670" alt="Pud, a smug Yorkshire pudding with gravy running down his head">';
 
 const question = () => G.subj ? esc(G.q).replace(/\[name\]/gi, `<mark>${esc(nameOf(G.subj))}</mark>`) : esc(G.q);
 const opt = (type, name, v, txt, on) => `<label><input type="${type}" name="${name}" value="${v}" ${on ? 'checked' : ''}><span>${txt}</span></label>`;
@@ -358,7 +351,7 @@ const S = {
   home: () => {
     const code = location.hash.slice(1).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
     const l = lastGame();
-    return `<h1>Roast dinner</h1>${PLATE}<p>Answer questions about each other. Vote for the best burn.</p>
+    return `<h1>Roast dinner</h1>${PUD}<p>Answer questions about each other. Vote for the best burn.</p>
     ${l && (!code || code === l.code) ? `<button class="go" data-do="back">Back to game ${esc(l.code)}</button>` : ''}
     ${photo()}
     <div class="field"><label for="name">Your name</label><input type="text" id="name" maxlength="16" autocomplete="off" value="${esc(me.name || store(keep, 'name') || '')}"></div>
@@ -367,7 +360,7 @@ const S = {
       <div class="field"><label for="code">Or join with a code</label><div class="two"><input type="text" id="code" maxlength="5" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><button data-do="join">Join</button></div></div>`}
     <p id="note" role="status"></p>${matchMedia('(display-mode: standalone)').matches || navigator.standalone ? '' : '<button class="text" data-do="install">Put it on your home screen</button>'}`;
   },
-  find: () => `<h1>Finding game ${esc(me.code)}</h1><p id="note" role="status"></p><button class="text" data-do="leave">Go back</button>`,
+  find: () => `${PUD}<h1>Finding game ${esc(me.code)}</h1><p id="note" role="status"></p><button class="text" data-do="leave">Go back</button>`,
   lobby: () => `<div><p class="lab">Game code</p><p class="code">${esc(me.code)}</p></div>
     <button data-do="share" id="share">Send the link</button>
     <div class="field"><h3>At the table</h3><ul class="people" id="people"></ul>${removeBtn()}</div>
@@ -392,7 +385,7 @@ const S = {
   picked: () => { const a = myPick(); return `<div class="flash" data-do="flash" role="status"><div class="row">${face(seat(a.k), 'huge')}</div><h1>You chose ${esc(nameOf(a.k))}’s answer!</h1><p>${esc(a.t)}</p></div>`; },
   yours: () => { const by = mineRes().by; return by.length
     ? `<div class="flash" data-do="flash" role="status"><div class="row">${by.map(k => face(seat(k), by.length === 1 ? 'huge' : 'big')).join('')}</div><h1>${names(by)} picked yours!</h1><p>${pts(by.length)} to you.</p></div>`
-    : `<div class="flash" data-do="flash" role="status"><h1>Nobody picked yours</h1><p>${esc(mineRes().t)}</p><p>Tough crowd.</p></div>`; },
+    : `<div class="flash" data-do="flash" role="status">${PUD}<h1>Nobody picked yours</h1><p>${esc(mineRes().t)}</p><p>Tough crowd.</p></div>`; },
   reveal: () => `${topbar()}<div class="card"><h2>Scores</h2>${scores(true)}</div>
     <button class="go" data-do="ready" id="ready"></button><p id="wait" role="status"></p><button data-do="without" id="without" hidden>Go without them</button>
     <h2>${question()}</h2><div class="res">${G.res.length ? G.res.map(r => `<div class="card ${r.pts && r.pts === G.res[0].pts ? 'win' : ''}"><p class="a">${esc(r.t)}</p>
