@@ -98,7 +98,7 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.floor(Math.random() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const store = (box, k, v) => { try { if (v === undefined) return JSON.parse(box().getItem('roast-' + k)); box().setItem('roast-' + k, JSON.stringify(v)); } catch { return null; } };
 const tab = () => sessionStorage, keep = () => localStorage;
-const VER = 8, MAX = 16, WAIT = {vote: 20};
+const VER = 9, MAX = 16, WAIT = {vote: 20};
 
 // ---- this phone ----
 let me = Object.assign({pid: rid(), code: '', name: '', a: null, v: null, draft: ''}, store(tab, 'me'));
@@ -234,6 +234,13 @@ function run() {
     const turns = G.players.length ? Math.min(...G.players.map(p => p.turns)) : 0;
     G.players.push({k: rid(), pid: h.pid, name: n, pic, score: 0, turns, on: true}); ch = true;
   }
+  // Anyone without a photo gets a character, and nobody shares until all are taken.
+  for (const p of G.players) {
+    if (p.pic) { if (p.ch != null) { p.ch = null; ch = true; } continue; }
+    if (p.ch != null) continue;
+    const n = PLATE.map((_, i) => G.players.filter(x => x.ch === i).length), low = Math.min(...n);
+    p.ch = mix(n.map((c, i) => c === low ? i : -1).filter(i => i >= 0))[0]; ch = true;
+  }
   if (G.phase === 'lobby' && G.players.some(p => !p.on)) { G.players = G.players.filter(p => p.on); ch = true; }
   for (const h of here) {
     const s = seatOf(h.pid); if (!s) continue;
@@ -278,10 +285,12 @@ async function setPhoto(file) {
   } catch { note = 'That photo wouldn’t open. Try another one.'; draw(); }
   URL.revokeObjectURL(url);
 }
+// The rest of the plate: [picture, colour behind it].
+const PLATE = [['sprout', '#f2a3c2'], ['roastie', '#9fd4e8'], ['stuffing', '#a9e08f'], ['pig', '#ffe08a'], ['gravy-boat', '#9fd4e8'], ['carrot', '#d9c2f0'], ['parsnip', '#f2a3c2']];
 const TINT = ['#ffb38a', '#a9e08f', '#ffd86b', '#f2a3c2', '#9fd4e8', '#d9c2f0'];
-const face = (p, c = '') => `<span class="av ${c}" ${p?.pic ? `data-pic="${esc(p.pic)}"` : ''} aria-hidden="true" style="background:${TINT[[...(p?.name || '?')].reduce((n, x) => n + x.codePointAt(0), 0) % 6]}">${esc([...(p?.name || '?')][0].toUpperCase())}</span>`;
+const face = (p, c = '') => !p?.pic && PLATE[p?.ch] ? `<span class="av ${c}" aria-hidden="true" style="background:${PLATE[p.ch][1]}"><img src="plate/${PLATE[p.ch][0]}.webp" alt=""></span>` : `<span class="av ${c}" ${p?.pic ? `data-pic="${esc(p.pic)}"` : ''} aria-hidden="true" style="background:${TINT[[...(p?.name || '?')].reduce((n, x) => n + x.codePointAt(0), 0) % 6]}">${esc([...(p?.name || '?')][0].toUpperCase())}</span>`;
 const who = k => `<span class="who">${face(seat(k))}<strong>${esc(nameOf(k))}</strong></span>`;
-const photo = () => `<label class="photo"><span id="mypic">${face({name: me.name, pic: myPic?.id}, 'big')}</span><b id="phototxt">${myPic ? 'Change your photo' : 'Add your photo'}</b><input type="file" id="file" accept="image/*"></label>`;
+const photo = () => `<label class="photo"><span id="mypic">${face({name: me.name, pic: myPic?.id, ch: G && seatOf(me.pid)?.ch}, 'big')}</span><b id="phototxt">${myPic ? 'Change your photo' : 'Add your photo'}</b><input type="file" id="file" accept="image/*"></label>`;
 
 setInterval(() => { if (link && host() && G.phase === 'show') showNext(); }, 200);
 
