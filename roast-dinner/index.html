@@ -99,7 +99,7 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.floor(Math.random() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const store = (box, k, v) => { try { if (v === undefined) return JSON.parse(box().getItem('roast-' + k)); box().setItem('roast-' + k, JSON.stringify(v)); } catch { return null; } };
 const tab = () => sessionStorage, keep = () => localStorage;
-const VER = 11, MAX = 16, WAIT = {vote: 20};
+const VER = 12, MAX = 16, WAIT = {vote: 20};
 
 // ---- this phone ----
 let me = Object.assign({pid: rid(), code: '', name: '', a: null, v: null, draft: ''}, store(tab, 'me'));
@@ -333,10 +333,12 @@ function changed() {
   if (G && now - tick > 900) {
     tick = now;
     const o = link.others();
-    const missing = !host() && o.length && !o.some(p => p.pid === G.host), limit = G.phase === 'lobby' ? 10 : 15;
+    const heard = new Set(o.map(p => p.pid)), limit = G.phase === 'lobby' ? 10 : 15;
     // If our own signal blips, hold the count, but leave time to hear the host again.
-    gone = !missing ? 0 : link.live() ? gone + 1 : Math.min(gone, limit - 5);
-    const rank = G.players.filter(p => p.on && p.pid !== G.host).findIndex(p => p.pid === me.pid);
+    gone = host() || heard.has(G.host) ? 0 : link.live() && o.length ? gone + 1 : Math.min(gone, limit - 5);
+    // Queue by who we can hear now. A host losing signal marks everyone else away
+    // just before it goes, so its own list can't be trusted here.
+    const rank = G.players.filter(p => p.pid === me.pid || (p.pid !== G.host && heard.has(p.pid))).findIndex(p => p.pid === me.pid);
     if (rank >= 0 && gone > limit + rank * 4) {
       gone = 0; G = {...G, e: G.e + 1, host: me.pid, ends: deadline ? Math.max(deadline, now + 15000) : 0}; push();
     }
