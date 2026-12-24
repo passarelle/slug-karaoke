@@ -36,7 +36,6 @@ const PACKS = {
       "Describe [name]'s fashion sense in three words.",
       "What does [name] do that instantly makes everyone else nervous?",
       "What gives [name] the ick?",
-      "What is [name]'s Roman Empire?",
       "What could [name] yap about for three hours with no notes?",
       "What side quest has [name] been on today?"
     ]
@@ -66,8 +65,7 @@ const PACKS = {
       "[name] and [other] go viral. What did they do?",
       "[name] and [other] have beef. What is it about?",
       "[name] and [other] have a group chat without us. What is it called?",
-      "[name] and [other] go on a side quest. What are they looking for?",
-      "[name] and [other] are left in charge for the weekend. What do we come home to?"
+      "[name] and [other] go on a side quest. What are they looking for?"
     ]
   }
 };
