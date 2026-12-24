@@ -88,7 +88,7 @@ mark{background:var(--gravy);color:var(--cream);border-radius:10px;padding:0 .22
 <body>
 <main id="app"></main>
 <script src="mqtt.min.js"></script>
-<script src="questions.js?v=11"></script>
+<script src="questions.js?v=13"></script>
 <script src="link.js?v=3"></script>
 <script src="pud.js?v=8"></script>
 <script>
@@ -99,7 +99,7 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.floor(Math.random() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const store = (box, k, v) => { try { if (v === undefined) return JSON.parse(box().getItem('roast-' + k)); box().setItem('roast-' + k, JSON.stringify(v)); } catch { return null; } };
 const tab = () => sessionStorage, keep = () => localStorage;
-const VER = 12, MAX = 16, WAIT = {vote: 20};
+const VER = 13, MAX = 16, WAIT = {vote: 20};
 
 // ---- this phone ----
 let me = Object.assign({pid: rid(), code: '', name: '', a: null, v: null, draft: ''}, store(tab, 'me'));
