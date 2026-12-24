@@ -58,6 +58,7 @@ mark{background:var(--gravy);color:var(--cream);border-radius:10px;padding:0 .22
 .flash .row{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;animation:pop .45s ease-out}
 .flash p{font-size:20px;overflow-wrap:anywhere}
 .av.huge{width:min(56vw,232px);height:min(56vw,232px);font-size:104px}
+.bits{display:grid;gap:20px;justify-items:start}
 .people{display:flex;flex-wrap:wrap;gap:8px}
 .people li{display:flex;align-items:center;gap:10px;background:var(--cream);color:var(--gravy);border-radius:99px;padding:6px 18px 6px 6px;font-weight:700;overflow-wrap:anywhere}
 .people li.off{opacity:.5}
@@ -98,7 +99,7 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.floor(Math.random() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const store = (box, k, v) => { try { if (v === undefined) return JSON.parse(box().getItem('roast-' + k)); box().setItem('roast-' + k, JSON.stringify(v)); } catch { return null; } };
 const tab = () => sessionStorage, keep = () => localStorage;
-const VER = 9, MAX = 16, WAIT = {vote: 20};
+const VER = 10, MAX = 16, WAIT = {vote: 20};
 
 // ---- this phone ----
 let me = Object.assign({pid: rid(), code: '', name: '', a: null, v: null, draft: ''}, store(tab, 'me'));
@@ -206,6 +207,9 @@ function toReveal() {
     const by = Object.keys(G.votes).filter(k => G.votes[k] === i);
     return {...a, by, pts: by.length};
   }).sort((a, b) => b.pts - a.pts);
+  // Most votes in the round earns a bonus point. A tie means everyone in it gets one.
+  const most = G.res[0]?.pts || 0;
+  if (most) for (const r of G.res) if (r.by.length === most) { r.bonus = 1; r.pts++; }
   for (const r of G.res) { const p = seat(r.k); if (p) p.score += r.pts; if (r.pts) G.best.push({q: G.q, s: G.subj ? nameOf(G.subj) : '', t: r.t, n: nameOf(r.k), pts: r.pts}); }
   G.best = G.best.sort((a, b) => b.pts - a.pts).slice(0, 5);
   G.phase = 'reveal'; G.ends = 0; G.ready = {}; push(); draw();
@@ -397,12 +401,12 @@ const S = {
     <p id="wait" role="status"></p>${hostBits()}`; },
   picked: () => { const a = myPick(); return `<div class="flash" data-do="flash" role="status"><div class="row">${face(seat(a.k), 'huge')}</div><h1>You chose ${esc(nameOf(a.k))}’s answer!</h1><p>${esc(a.t)}</p></div>`; },
   yours: () => { const by = mineRes().by; return by.length
-    ? `<div class="flash" data-do="flash" role="status"><div class="row">${by.map(k => face(seat(k), by.length === 1 ? 'huge' : 'big')).join('')}</div><h1>${names(by)} picked yours!</h1><p>${pts(by.length)} to you.</p>${pud('smug', 'small')}</div>`
+    ? `<div class="flash" data-do="flash" role="status"><div class="row">${by.map(k => face(seat(k), by.length === 1 ? 'huge' : 'big')).join('')}</div><h1>${names(by)} picked yours!</h1><p>${pts(mineRes().pts)} to you${mineRes().bonus ? ', with a bonus for the most votes' : ''}.</p>${pud('smug', 'small')}</div>`
     : `<div class="flash" data-do="flash" role="status">${pud('smug')}<h1>Nobody picked yours</h1><p>${esc(mineRes().t)}</p><p>Tough crowd.</p></div>`; },
-  reveal: () => `${topbar()}${pud('crying', 'small')}<div class="card"><h2>Scores</h2>${scores(true)}</div>
+  reveal: () => `${topbar()}<div class="card"><h2>Scores</h2>${scores(true)}</div>
     <button class="go" data-do="ready" id="ready"></button><p id="wait" role="status"></p><button data-do="without" id="without" hidden>Go without them</button>
     <h2>${question()}</h2><div class="res">${G.res.length ? G.res.map(r => `<div class="card ${r.pts && r.pts === G.res[0].pts ? 'win' : ''}"><p class="a">${esc(r.t)}</p>
-      <div class="by">${who(r.k)}<strong>${r.pts ? '+' + r.pts : '0'}</strong></div>${r.by.length ? `<p class="small">Picked by ${names(r.by)}</p>` : ''}</div>`).join('') : '<div class="card"><p class="a">Nobody answered. Shameful.</p></div>'}</div>
+      <div class="by">${who(r.k)}<strong>${r.pts ? '+' + r.pts : '0'}</strong></div>${r.by.length ? `<p class="small">Picked by ${names(r.by)}.${r.bonus ? ' Most votes, so a bonus point.' : ''}</p>` : ''}</div>`).join('') : '<div class="card"><p class="a">Nobody answered. Shameful.</p></div>'}</div>
     ${host() ? removeBtn() : ''}${myPic ? '' : photo()}<p id="note"></p>`,
   end: () => { const top = Math.max(...G.players.map(p => p.score)), w = G.players.filter(p => p.score === top).map(p => esc(p.name));
     return `${pud('crowning', 'tall')}<div class="who">${G.players.filter(p => p.score === top).map(p => face(p, 'big')).join('')}</div><h1>${w.join(' and ')} ${w.length > 1 ? 'win' : 'wins'}</h1><p>${pts(top)} for being the most savage at the table.</p>
@@ -411,7 +415,7 @@ const S = {
     <button class="go" data-do="again">Play again</button><button class="text" data-do="leave">Leave game</button>`; }
 };
 const hostName = () => G.players.find(p => p.pid === G.host)?.name || 'The host';
-const hostBits = swap => host() ? `<div class="top"><button class="text" data-do="skip">Move on without the slowcoaches</button>${swap && G.qs.length ? `<button class="text" data-do="swap">${swap}</button>` : ''}</div>` : '';
+const hostBits = swap => host() ? `<div class="bits">${swap && G.qs.length ? `<button data-do="swap">${swap}</button>` : ''}<button class="text" data-do="skip" id="skip" hidden>Move on without the slowcoaches</button></div>` : '';
 
 // The results play out in steps on each phone: who you picked, who picked you, then the scores.
 const STEP = 3000;
@@ -430,7 +434,6 @@ function movePud(s, key) {
   let mood = el.dataset.mood, n = 0;
   if (s === 'lobby') { n = G.players.length; mood = n < 3 ? 'asleep' : 'smug'; }
   if (s === 'vote') { n = G.phase === 'vote' ? 0 : G.n; mood = G.phase === 'vote' ? (G.votes[seatOf(me.pid)?.k] === undefined && me.v?.r !== G.rk ? 'judging' : 'waiting') : 'peeking'; }
-  if (s === 'reveal') mood = me.ready === G.rk ? 'waiting' : 'crying';
   if (link && s !== 'end' && s !== 'home' && !link.live()) mood = 'asleep';
   Pud.show(el, mood);
   if (key !== pudKey) { pudKey = key; pudN = n; if (s === 'yours') Pud.play(mineRes().by.length ? 'picked' : 'snub'); }
@@ -468,6 +471,8 @@ function draw(force) {
     for (const x of document.querySelectorAll('.opts input')) x.checked = x.name === 'pack' ? G.packs.includes(x.value) : G[x.name] === +x.value;
     put('note', note || (link.live() ? (G.players.length < 3 ? 'You need at least 3 people.' : 'Anyone can press start once you’re all here.') : 'Reconnecting…'));
   }
+  // You can't move on until there are two answers to choose between.
+  if ($('skip')) $('skip').hidden = G.phase === 'write' && Object.keys(G.got).length < 2;
   if ($('time')) put('time', deadline && s !== 'reveal' ? String(Math.max(0, Math.ceil((deadline - Date.now()) / 1000))) : '');
   if (s === 'reveal') {
     const on = G.players.filter(p => p.on), done = me.ready === G.rk || !!G.ready?.[seatOf(me.pid)?.k], w = on.filter(p => !G.ready?.[p.k] && p.pid !== me.pid).map(p => p.name);
