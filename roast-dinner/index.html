@@ -88,7 +88,7 @@ mark{background:var(--gravy);color:var(--cream);border-radius:10px;padding:0 .22
 <body>
 <main id="app"></main>
 <script src="mqtt.min.js"></script>
-<script src="questions.js"></script>
+<script src="questions.js?v=11"></script>
 <script src="link.js?v=3"></script>
 <script src="pud.js?v=8"></script>
 <script>
@@ -99,7 +99,7 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.floor(Math.random() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const store = (box, k, v) => { try { if (v === undefined) return JSON.parse(box().getItem('roast-' + k)); box().setItem('roast-' + k, JSON.stringify(v)); } catch { return null; } };
 const tab = () => sessionStorage, keep = () => localStorage;
-const VER = 10, MAX = 16, WAIT = {vote: 20};
+const VER = 11, MAX = 16, WAIT = {vote: 20};
 
 // ---- this phone ----
 let me = Object.assign({pid: rid(), code: '', name: '', a: null, v: null, draft: ''}, store(tab, 'me'));
@@ -155,7 +155,7 @@ function create() {
 // so it gives way as soon as the real one is heard from.
 function setTable(e) {
   G = {ver: VER, n: 0, e, v: 1, host: me.pid, phase: 'lobby', players: [], round: 0, total: 10, timer: 45, kicked: [], paused: false,
-    packs: ['cheeky', 'savage', 'whatif'], qs: [], rk: '', q: '', subj: null, got: {}, list: [], votes: {}, res: [], best: [], ends: 0};
+    packs: Object.keys(PACKS), qs: [], rk: '', q: '', subj: null, got: {}, list: [], votes: {}, res: [], best: [], ends: 0};
   store(tab, 'game', G);
 }
 function clock(s) { G.ends = G.timer && s ? Date.now() + s * 1000 : 0; }
@@ -171,7 +171,7 @@ function begin() {
   const rest = mix(fresh);
   G.qs = [...mix([...first, ...rest.splice(0, G.total - first.length)]), ...rest.slice(0, 8)];
   if (!G.qs.length) { push(); note = 'Pick a question pack or add your own first.'; return draw(true); }
-  G.players = G.players.filter(p => p.on).map(p => ({...p, score: 0, turns: 0}));
+  G.players = G.players.filter(p => p.on).map(p => ({...p, score: 0, turns: 0, seconds: 0}));
   G.round = 0; G.best = []; G.total = Math.min(G.total, G.qs.length);
   ask();
 }
@@ -187,6 +187,13 @@ function ask(swap) {
   }
   if (/\[name\]/i.test(G.q)) { if (G.subj === null && G.next) seat(G.next).turns++; G.subj = G.next; }
   else { if (G.subj !== null && seat(G.subj)) seat(G.subj).turns--; G.subj = null; }
+  // A second person, for questions with [other] in. Whoever has been one least goes next.
+  G.other = null;
+  if (/\[other\]/i.test(G.q)) {
+    const rest = G.players.filter(p => p.on && p.k !== G.subj), low = Math.min(...rest.map(p => p.seconds || 0));
+    const o = mix(rest.filter(p => (p.seconds || 0) === low))[0];
+    if (o) { G.other = o.k; o.seconds = (o.seconds || 0) + 1; }
+  }
   G.rk = rid(); G.got = {}; G.votes = {}; G.list = []; G.res = [];
   G.phase = 'write'; clock(G.timer); push(); draw();
 }
@@ -210,7 +217,7 @@ function toReveal() {
   // Most votes in the round earns a bonus point. A tie means everyone in it gets one.
   const most = G.res[0]?.pts || 0;
   if (most) for (const r of G.res) if (r.by.length === most) { r.bonus = 1; r.pts++; }
-  for (const r of G.res) { const p = seat(r.k); if (p) p.score += r.pts; if (r.pts) G.best.push({q: G.q, s: G.subj ? nameOf(G.subj) : '', t: r.t, n: nameOf(r.k), pts: r.pts}); }
+  for (const r of G.res) { const p = seat(r.k); if (p) p.score += r.pts; if (r.pts) G.best.push({q: G.q.replace(/\[other\]/gi, () => nameOf(G.other)), s: G.subj ? nameOf(G.subj) : '', t: r.t, n: nameOf(r.k), pts: r.pts}); }
   G.best = G.best.sort((a, b) => b.pts - a.pts).slice(0, 5);
   G.phase = 'reveal'; G.ends = 0; G.ready = {}; push(); draw();
 }
@@ -354,9 +361,9 @@ function vote(i) { me.v = {r: G.rk, i}; saveMe(); link.send(); if (host()) run()
 // Pud's spot on a screen. draw() moves him there and sets his mood.
 const pud = (mood, size = '') => `<div class="pudbox ${size}" data-mood="${mood}"></div>`;
 
-const question = () => G.subj ? esc(G.q).replace(/\[name\]/gi, `<mark>${esc(nameOf(G.subj))}</mark>`) : esc(G.q);
+const question = () => esc(G.q).replace(/\[(name|other)\]/gi, (all, w) => { const k = w.toLowerCase() === 'name' ? G.subj : G.other; return k ? `<mark>${esc(nameOf(k))}</mark>` : 'someone'; });
 const opt = (type, name, v, txt, on) => `<label><input type="${type}" name="${name}" value="${v}" ${on ? 'checked' : ''}><span>${txt}</span></label>`;
-const victim = () => G.subj ? face(seat(G.subj), 'big') : '';
+const victim = () => { const f = [G.subj, G.other].filter(Boolean).map(k => face(seat(k), 'big')).join(''); return f && `<div class="who">${f}</div>`; };
 const kickBtn = p => removing && p.pid !== me.pid && G.phase !== 'end' ? `<button class="text" data-do="kick" data-k="${esc(p.k)}" aria-label="Remove ${esc(p.name)}">Remove</button>` : '';
 const removeBtn = () => `<button class="text" data-do="removing">${removing ? 'Done removing' : 'Remove a player'}</button>`;
 const topbar = () => `<div class="top"><span>Question ${G.round} of ${G.total}</span><span class="time" id="time"></span></div>`;
@@ -388,11 +395,11 @@ const S = {
     <button data-do="edit" id="edit"></button>
     <button class="go" data-do="begin" id="begin">Start</button>
     <p id="note" role="status"></p><button class="text" data-do="leave">Leave game</button>`,
-  edit: () => `<h2>Your own questions</h2><p>One per line. Put [name] where the victim’s name goes. Everyone at the table can add their own, and they get picked before the built-in ones.</p>
+  edit: () => `<h2>Your own questions</h2><p>One per line. Put [name] where the victim’s name goes, and [other] if you want a second person in it. Everyone at the table can add their own, and they get picked before the built-in ones.</p>
     <div class="field"><label for="own">Questions</label><textarea id="own" rows="9" placeholder="What did [name] really do in Magaluf?">${esc(mineQs.join('\n'))}</textarea></div>
     <p class="small">Saved on this phone for next time. Up to 30.</p><button class="go" data-do="saveqs">Save questions</button>`,
   write: () => `${topbar()}${victim()}<p class="q">${question()}</p>
-    <form class="field" id="af"><label for="ans">${G.subj && seatOf(me.pid)?.k === G.subj ? 'This one’s about you. Get in first.' : 'Your answer'}</label>
+    <form class="field" id="af"><label for="ans">${[G.subj, G.other].includes(seatOf(me.pid)?.k) ? 'This one’s about you. Get in first.' : 'Your answer'}</label>
     <textarea id="ans" maxlength="140" rows="3" enterkeyhint="send">${esc(me.draft)}</textarea><button class="go">Send it</button></form>
     ${hostBits('Swap question')}`,
   sent: () => `${topbar()}${pud('waiting', 'small')}<p class="q">${question()}</p><div class="card"><p class="small">Your answer</p><h3>${esc(me.a?.r === G.rk ? me.a.t : G.got[seatOf(me.pid)?.k] || '')}</h3></div><p id="wait" role="status"></p>${hostBits()}`,

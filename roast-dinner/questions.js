@@ -1,73 +1,41 @@
-// Built-in questions. [name] becomes whoever is being roasted.
+// Built-in questions. [name] becomes whoever the question is about,
+// and [other] becomes a second person at the table.
 // Add, change or delete any line: one question per line, in quotes, with a comma.
 const PACKS = {
   cheeky: {
-    label: 'Cheeky',
+    label: "Cheeky",
     questions: [
       "What is [name] secretly googling at 2am?",
       "What would [name] be arrested for?",
       "What is the title of [name]'s autobiography?",
-      "What does [name] think they're brilliant at, but isn't?",
-      "What is [name]'s most used excuse?",
       "What would the warning label on [name] say?",
       "What is [name]'s signature dance move called?",
       "What is the real reason [name] was late?",
       "What does [name] do the second everyone leaves the house?",
-      "What would [name]'s one-star review say?",
       "What is lurking at the bottom of [name]'s bag?",
-      "What is [name]'s superhero power, and why is it useless?",
-      "What does [name] say when they've clearly not been listening?",
       "What would [name] spend a lottery win on first?",
-      "What is the worst thing about sitting next to [name] on a long drive?",
-      "What is [name]'s wrestling name?",
       "What did [name]'s last school report really say?",
       "What is the strangest thing in [name]'s fridge?",
       "What is [name]'s idea of a healthy meal?",
       "What noise does [name] make getting off the sofa?",
       "What would [name] get a lifetime ban from?",
-      "What does [name] pretend to understand?",
       "What is the name of [name]'s terrible band?",
-      "What does [name] shout at the telly?",
-      "What is [name]'s most annoying habit?",
       "What would [name] bring to a party that nobody wants?",
-      "What is [name]'s catchphrase?",
       "What would [name] be the world champion of?",
       "What does [name]'s phone battery say about them?",
-      "What is the first thing [name] would do as prime minister?"
-    ]
-  },
-  savage: {
-    label: 'Savage',
-    questions: [
-      "What did [name] do to get removed from the group chat?",
-      "What would nobody dare say to [name]'s face?",
-      "What does [name] look like first thing in the morning?",
-      "What is written on [name]'s gravestone?",
-      "Why did [name]'s last date leave early?",
-      "What will people really say in the speeches at [name]'s funeral?",
-      "What is [name] in denial about?",
-      "What does [name]'s bedroom smell of?",
-      "How would you describe [name]'s fashion sense to the police?",
-      "What is [name]'s cooking best used for?",
-      "What would [name]'s dating profile say if it were honest?",
-      "What is the kindest lie we all tell [name]?",
-      "What does [name]'s singing sound like?",
-      "What would make the family finally disown [name]?",
-      "What has [name] peaked at?",
-      "What do the neighbours call [name]?",
-      "What is the worst present [name] has ever given, and what were they thinking?",
-      "What did the hairdresser say as soon as [name] walked out?",
-      "What would [name] be sacked for in their first week?",
-      "What should [name] apologise for right now?",
-      "What animal is [name], and why is it an insult to the animal?",
-      "What is the real reason [name] wasn't invited?",
-      "What does [name] think is a secret, but everybody knows?",
-      "What is the most [name] thing [name] has ever done?",
-      "What would [name] sell the rest of us for?"
+      "What is the first thing [name] would do as prime minister?",
+      "[name] has gone missing in the supermarket. Where do we find them?",
+      "What is the strangest thing [name] has ever bought online?",
+      "What happened the last time [name] hosted Christmas?",
+      "We've found [name]'s diary. What does today's entry say?",
+      "[name] wakes up with a tattoo. What is it, and where?",
+      "What is [name] doing in the background of a stranger's wedding photo?",
+      "[name] has a secret second job. What is it?",
+      "What did the neighbours see [name] doing through the window?"
     ]
   },
   whatif: {
-    label: 'What if',
+    label: "What if",
     questions: [
       "[name] is running a cult. What is the one rule?",
       "[name] has been replaced by an imposter. What gives it away?",
@@ -77,18 +45,21 @@ const PACKS = {
       "[name] is on the front page tomorrow. What is the headline?",
       "[name] writes a self-help book. What is it called?",
       "[name] gets a statue in town. What pose is it in?",
-      "[name] is first out in the zombie apocalypse. How?",
-      "[name] invents something on Dragons' Den. What is it?",
-      "[name] joins the circus. What is the act?",
-      "[name] is trapped on a desert island. What do they miss most?",
-      "[name] becomes a teacher. What do the kids call them?",
-      "[name] gets their own perfume. What is it called and what is in it?",
       "[name] goes on Mastermind. What is their specialist subject?",
-      "[name] can only say one sentence for the rest of their life. What is it?",
       "[name] is a cocktail. What is in it?",
-      "[name] robs a bank. What goes wrong?",
-      "[name] is a new Mr Men book. What is it called?",
-      "[name] is sent back to the shop for a refund. What is the fault?"
+      "[name] robs a bank. What goes wrong?"
+    ]
+  },
+  pairs: {
+    label: "Double trouble",
+    questions: [
+      "[name] and [other] share a tent. What has happened by morning?",
+      "[name] and [other] get thrown out of a wedding. What did they do?",
+      "[name] and [other] swap lives for a day. What goes wrong first?",
+      "[name] and [other] start a business together. What does it sell?",
+      "[name] and [other] come home at 4am with something that isn't theirs. What is it?",
+      "[name] is driving and [other] is reading the map. Where do they end up?",
+      "What are [name] and [other] whispering about in the kitchen?"
     ]
   }
 };
