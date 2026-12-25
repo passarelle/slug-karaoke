@@ -127,7 +127,7 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.floor(Math.random() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const store = (box, k, v) => { try { if (v === undefined) return JSON.parse(box().getItem('roast-' + k)); box().setItem('roast-' + k, JSON.stringify(v)); } catch { return null; } };
 const tab = () => sessionStorage, keep = () => localStorage;
-const VER = 15, MAX = 16;
+const VER = 16, MAX = 16;
 
 // ---- this phone ----
 let me = Object.assign({pid: rid(), code: '', name: '', a: null, v: null, draft: ''}, store(tab, 'me'));
@@ -393,7 +393,7 @@ const opt = (type, name, v, txt, on) => `<label><input type="${type}" name="${na
 const victim = () => { const f = [G.subj, G.other].filter(Boolean).map(k => face(seat(k), 'big')).join(''); return f && `<div class="who">${f}</div>`; };
 const kickBtn = p => removing && p.pid !== me.pid && G.phase !== 'end' ? `<button class="text" data-do="kick" data-k="${esc(p.k)}" aria-label="Remove ${esc(p.name)}">Remove</button>` : '';
 const removeBtn = () => `<button class="text" data-do="removing">${removing ? 'Done removing' : 'Remove a player'}</button>`;
-const topbar = () => `<div class="top"><span>Question ${G.round} of ${G.total}</span></div>`;
+const topbar = () => `<div class="top"><span>Question ${G.round} of ${G.total}</span><button class="text" data-do="restart">Start again</button></div>`;
 const names = ks => { const n = ks.map(k => esc(nameOf(k))); return n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n.at(-1) : n[0]; };
 const scores = gain => `<ol class="score">${[...G.players].sort((a, b) => b.score - a.score).map(p => `<li>${who(p.k)}<span>${kickBtn(p) || (p.on ? '' : '<span class="small">Away </span>') + (gain && gained(p.k) ? `<span class="gain">+${gained(p.k)}</span>` : '') + `<span class="n">${p.score}</span>`}</span></li>`).join('')}</ol>`;
 const pts = n => n + (n === 1 ? ' point' : ' points');
@@ -426,7 +426,7 @@ const S = {
     <p class="small">Saved on this phone for next time. Up to 30.</p><button class="go" data-do="saveqs">Save questions</button>`,
   write: () => `${topbar()}${victim()}<p class="q">${question()}</p>
     <form class="field" id="af"><label for="ans">${[G.subj, G.other].includes(seatOf(me.pid)?.k) ? 'This one’s about you. Get in first.' : 'Your answer'}</label>
-    <textarea id="ans" maxlength="140" rows="3" enterkeyhint="send">${esc(me.draft)}</textarea><button class="go">Send it</button></form>
+    <textarea id="ans" maxlength="140" rows="3" enterkeyhint="send">${esc(me.dr === G.rk ? me.draft : '')}</textarea><button class="go">Send it</button></form>
     ${hostBits('Swap question')}`,
   sent: () => `${topbar()}<p class="q">${question()}</p><div class="card"><p class="small">Your answer</p><h3>${esc(me.a?.r === G.rk ? me.a.t : G.got[seatOf(me.pid)?.k] || '')}</h3></div><div class="field"><ul class="faces" id="faces" aria-hidden="true"></ul><p id="wait" role="status"></p></div>${hostBits()}`,
   vote: () => { const k = seatOf(me.pid)?.k; return `${topbar()}<h2>${question()}</h2><h3 id="ask" role="status"></h3>
@@ -614,6 +614,11 @@ const DO = {
   },
   removing: () => { removing = !removing; draw(true); },
   kick: b => kick(b.dataset.k),
+  // Two taps, so nobody wipes the game by accident. Everyone goes back to the lobby.
+  restart: b => {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to reset for everyone'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Start again'; } }, 4000); return; }
+    DO.again();
+  },
   again: () => { if (!host()) takeOver(1); G.phase = 'lobby'; G.rk = rid(); G.total = Math.max(5, G.total); push(); draw(); }
 };
 app.addEventListener('click', e => {
@@ -622,7 +627,7 @@ app.addEventListener('click', e => {
   else if (b.dataset.do) DO[b.dataset.do](b);
 });
 app.addEventListener('submit', e => { e.preventDefault(); answer($('ans').value); });
-app.addEventListener('input', e => { if (e.target.id === 'ans') { me.draft = e.target.value; saveMe(); } if (e.target.id === 'name') me.name = e.target.value; });
+app.addEventListener('input', e => { if (e.target.id === 'ans') { me.dr = G?.rk, me.draft = e.target.value; saveMe(); } if (e.target.id === 'name') me.name = e.target.value; });
 app.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.isComposing) return;
   if (e.target.id === 'ans') { e.preventDefault(); answer(e.target.value); }

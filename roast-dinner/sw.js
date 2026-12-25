@@ -1,5 +1,5 @@
 // Opens the game even on bad signal. Fresh files win; saved ones step in after 4 seconds.
-const CACHE = 'roast-15';
+const CACHE = 'roast-16';
 const FILES = ['./', 'mqtt.min.js', 'questions.js?v=14', 'link.js?v=3', 'manifest.json', 'icon-192.png', 'pud.webp',
   ...['sprout', 'roastie', 'stuffing', 'pig', 'gravy-boat', 'carrot', 'parsnip'].map(n => `plate/${n}.webp`)];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
